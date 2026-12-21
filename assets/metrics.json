@@ -1,0 +1,107 @@
+{
+  "run": {
+    "ticks": 130000,
+    "seed": 42,
+    "checkpoint": "tick_0115000.npz",
+    "prey_generation_mean": 510.3342939481268,
+    "predator_generation_mean": 152.88235294117646,
+    "prey_generation_max_final": 578.0,
+    "predator_generation_max_final": 169.0
+  },
+  "totals": {
+    "prey_births": 141685.0,
+    "predator_births": 9534.0,
+    "prey_eaten": 81871.0,
+    "prey_starved": 31549.0,
+    "prey_old_age": 28925.0,
+    "predator_starved": 5644.0,
+    "predator_old_age": 3959.0,
+    "prey_immigrants": 786.0,
+    "predator_immigrants": 57.0
+  },
+  "oscillations": {
+    "period_ticks": 1060.0,
+    "period_autocorrelation": 0.9274221082513617,
+    "fox_lag_ticks": 340.0,
+    "fox_lag_correlation": 0.6197314206871326,
+    "prey_min": 30.0,
+    "prey_max": 1122.0,
+    "prey_mean": 436.32901999819023,
+    "predator_min": 6.0,
+    "predator_max": 250.0,
+    "predator_mean": 66.07564926251018,
+    "predator_floor_share": 0.1177269025427563
+  },
+  "arenas": {
+    "gen1": {
+      "ticks": 600.0,
+      "prey_eaten_fraction": 0.5466666666666666,
+      "catches_per_fox_per_1000": 9.353821618253482,
+      "flee_alignment": -0.0007410718908514106,
+      "prey_speed_threat": 0.4719311519627373,
+      "prey_speed_calm": 0.4891681044449972,
+      "chase_alignment": 0.034234328596243216,
+      "fox_speed_hunting": 0.5731112851146253,
+      "fox_speed_idle": 0.7515010892519473,
+      "clark_evans_prey": 0.9634012588869526,
+      "surround_index": 0.34397309028893625,
+      "grass_alignment": 0.42404051148351085
+    },
+    "evolved": {
+      "ticks": 600.0,
+      "prey_eaten_fraction": 0.4055555555555556,
+      "catches_per_fox_per_1000": 6.980846269274994,
+      "flee_alignment": 0.2361672948660719,
+      "prey_speed_threat": 0.9812540251962423,
+      "prey_speed_calm": 0.9945359793978951,
+      "chase_alignment": 0.5479582315650543,
+      "fox_speed_hunting": 0.5137005150197415,
+      "fox_speed_idle": 9.720800642515348e-06,
+      "clark_evans_prey": 0.9686342127993584,
+      "surround_index": 0.2714950553653022,
+      "grass_alignment": 0.5582728405701985
+    },
+    "evolved_prey_vs_gen1_foxes": {
+      "ticks": 600.0,
+      "prey_eaten_fraction": 0.16222222222222224,
+      "catches_per_fox_per_1000": 3.495855200216786,
+      "flee_alignment": 0.15375763774329718,
+      "prey_speed_threat": 0.9790166042133747,
+      "prey_speed_calm": 0.993743363326805,
+      "chase_alignment": 0.20837400171970746,
+      "fox_speed_hunting": 0.5342873916065882,
+      "fox_speed_idle": NaN,
+      "clark_evans_prey": 0.9667073484065781,
+      "surround_index": 0.38044990425485037,
+      "grass_alignment": 0.5338577398218242
+    },
+    "gen1_prey_vs_evolved_foxes": {
+      "ticks": 600.0,
+      "prey_eaten_fraction": 0.9288888888888889,
+      "catches_per_fox_per_1000": 15.481481481481481,
+      "flee_alignment": 0.04327374456132121,
+      "prey_speed_threat": 0.521760969994178,
+      "prey_speed_calm": 0.5115669089070957,
+      "chase_alignment": 0.3566165439779024,
+      "fox_speed_hunting": 0.43738347047921006,
+      "fox_speed_idle": 0.016777444333780513,
+      "clark_evans_prey": 0.8495034143022369,
+      "surround_index": 0.25422591317323207,
+      "grass_alignment": 0.42265211807484304
+    }
+  },
+  "champions": {
+    "fox": {
+      "uid": 9144,
+      "generation": 153,
+      "catches": 16,
+      "children": 3
+    },
+    "rabbit": {
+      "uid": 128838,
+      "generation": 508,
+      "children": 5,
+      "age": 644
+    }
+  }
+}
