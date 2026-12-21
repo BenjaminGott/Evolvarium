@@ -1,0 +1,8 @@
+numpy>=1.24
+pyyaml>=6
+pygame>=2.5
+matplotlib>=3.7
+imageio>=2.31
+imageio-ffmpeg>=0.4.9
+pillow>=10
+pytest>=7
