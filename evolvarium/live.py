@@ -19,6 +19,7 @@ import pygame
 
 from .render import Renderer
 from .run import save_checkpoint
+from .sensors import singular
 from .world import World
 
 
@@ -73,7 +74,7 @@ def run_live(world: World, scale: int, fps: int, out_dir: str | Path = "runs/liv
 def _pick(world: World, renderer: Renderer, pixel: tuple[int, int]) -> tuple[str, int] | None:
     x, y = pixel[0] / renderer.scale, (pixel[1] - renderer.map_top) / renderer.scale
     best, best_d = None, 3.0
-    for pop in (world.prey, world.predators):
+    for pop in world.populations:
         if len(pop) == 0:
             continue
         d = np.hypot(pop.pos[:, 0] - x, pop.pos[:, 1] - y)
@@ -87,9 +88,10 @@ def _selection_text(world: World, renderer: Renderer) -> str:
     if renderer.selected is None:
         return ""
     species, uid = renderer.selected
-    for pop, name in ((world.prey, "lapin"), (world.predators, "renard")):
+    for pop, sc in world.species:
         if pop.name != species:
             continue
+        name = singular(sc.label)
         hit = np.nonzero(pop.uid == uid)[0]
         if hit.size:
             i = hit[0]

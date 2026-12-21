@@ -1,4 +1,4 @@
-"""The world: grass, rabbits, foxes, and one simulation tick."""
+"""The world: a plant resource, any number of animal species, and one simulation tick."""
 
 from __future__ import annotations
 
@@ -12,26 +12,25 @@ from .config import Config, SpeciesConfig
 from .geometry import wrap_positions
 from .population import Population
 
+EVENT_KINDS = ("births", "starved", "old_age", "eaten", "immigrants", "catches")
+
 
 @dataclass
 class TickEvents:
-    """What happened during one tick (summed into the stats log)."""
+    """What happened during one tick, per species (summed into the stats log)."""
 
-    prey_births: int = 0
-    predator_births: int = 0
-    prey_starved: int = 0
-    prey_old_age: int = 0
-    prey_eaten: int = 0
-    predator_starved: int = 0
-    predator_old_age: int = 0
-    prey_immigrants: int = 0
-    predator_immigrants: int = 0
+    counts: dict[str, dict[str, int]] = field(default_factory=dict)
     grass_eaten: float = 0.0
-    extra: dict = field(default_factory=dict)
+
+    def add(self, species: str, kind: str, n: int) -> None:
+        self.counts.setdefault(species, dict.fromkeys(EVENT_KINDS, 0))[kind] += int(n)
+
+    def get(self, species: str, kind: str) -> int:
+        return self.counts.get(species, {}).get(kind, 0)
 
 
 def make_fertility(width: int, height: int, rock_fraction: float, smoothing: int, rng: np.random.Generator) -> np.ndarray:
-    """Smooth random fertility map in ``[0, 1]``; the least fertile cells are rock (0)."""
+    """Smooth random fertility map in ``[0, 1]``; the least fertile cells are barren (0)."""
     noise = rng.random((height, width))
     k = max(1, smoothing)
     for _ in range(3):  # three box blurs ~ a gaussian blur, wrapping at the edges
@@ -50,6 +49,7 @@ def make_fertility(width: int, height: int, rock_fraction: float, smoothing: int
 
 class World:
     def __init__(self, config: Config, rng: np.random.Generator | None = None):
+        config.validate()
         self.config = config
         self.rng = rng if rng is not None else np.random.default_rng(config.seed)
         wc = config.world
@@ -63,24 +63,55 @@ class World:
         self.rock = self.fertility == 0
         self.grass = np.where(self.rock, 0.0, wc.grass.initial * self.rng.random(self.fertility.shape) ** 0.5)
 
-        hidden = config.brain.hidden
-        n_out = len(sensors.OUTPUTS)
-        self.prey = Population("prey", BrainLayout(len(sensors.PREY_INPUTS), hidden, n_out))
-        self.predators = Population("predators", BrainLayout(len(sensors.PREDATOR_INPUTS), hidden, n_out))
+        names = [s.name for s in config.species]
+        self.layouts = [sensors.input_layout(config, i) for i in range(len(config.species))]
+        self.populations: list[Population] = []
+        for (blocks, labels), sc in zip(self.layouts, config.species):
+            layout = BrainLayout(len(labels), config.brain.hidden, len(sensors.OUTPUTS))
+            self.populations.append(Population(sc.name, layout))
+        # food[i] = indices of the animal species that species i hunts
+        self.food = [[names.index(f) for f in sc.animal_food] for sc in config.species]
         # Gene pools used to re-seed a species that falls below its minimum population.
         self._archive: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        self._last_immigration: dict[str, int] = {}
 
-        self._spawn_random(self.prey, config.prey, config.prey.initial)
-        self._spawn_random(self.predators, config.predator, config.predator.initial)
+        for pop, sc in zip(self.populations, config.species):
+            self._spawn_random(pop, sc, sc.initial)
+
+    # ------------------------------------------------------------------ access
+    def __getitem__(self, name: str) -> Population:
+        for pop in self.populations:
+            if pop.name == name:
+                return pop
+        raise KeyError(name)
+
+    @property
+    def species(self) -> list[tuple[Population, SpeciesConfig]]:
+        return list(zip(self.populations, self.config.species))
+
+    def input_labels(self, i: int) -> list[str]:
+        return self.layouts[i][1]
 
     # ------------------------------------------------------------------ spawning
-    def _random_positions(self, n: int) -> np.ndarray:
-        return self.rng.random((n, 2)) * self.size
+    def _random_positions(self, n: int, avoid_barren: bool = False) -> np.ndarray:
+        pos = self.rng.random((n, 2)) * self.size
+        if avoid_barren:
+            bad = self.on_barren(pos)
+            while bad.any():  # rejection sampling: barren cells are a minority
+                pos[bad] = self.rng.random((int(bad.sum()), 2)) * self.size
+                bad = self.on_barren(pos)
+        return pos
+
+    def on_barren(self, pos: np.ndarray) -> np.ndarray:
+        h, w = self.rock.shape
+        ix = np.clip(pos[:, 0].astype(np.int64), 0, w - 1)
+        iy = np.clip(pos[:, 1].astype(np.int64), 0, h - 1)
+        return self.rock[iy, ix]
 
     def _spawn_random(self, pop: Population, sc: SpeciesConfig, n: int) -> None:
         genome = pop.layout.random(n, self.rng, self.config.brain.init_std)
         pop.add(
-            pos=self._random_positions(n),
+            pos=self._random_positions(n, sc.avoids_barren),
             heading=self.rng.uniform(-np.pi, np.pi, n),
             energy=np.full(n, sc.initial_energy),
             genome=genome,
@@ -93,6 +124,11 @@ class World:
         missing = sc.min_population - len(pop)
         if missing <= 0:
             return 0
+        if sc.immigration_cooldown:
+            last = self._last_immigration.get(pop.name, -(10**9))
+            if self.tick - last < sc.immigration_cooldown:
+                return 0
+            self._last_immigration[pop.name] = self.tick
         if len(pop) > 0:
             pool_genome, pool_gen = pop.genome, pop.generation
         elif pop.name in self._archive:
@@ -103,7 +139,7 @@ class World:
         idx = self.rng.integers(0, len(pool_genome), missing)
         bc = self.config.brain
         pop.add(
-            pos=self._random_positions(missing),
+            pos=self._random_positions(missing, sc.avoids_barren),
             heading=self.rng.uniform(-np.pi, np.pi, missing),
             energy=np.full(missing, sc.initial_energy),
             genome=mutate(pool_genome[idx], self.rng, bc.mutation_rate, bc.mutation_std),
@@ -113,38 +149,36 @@ class World:
         return missing
 
     def _archive_gene_pool(self) -> None:
-        for pop in (self.prey, self.predators):
+        for pop in self.populations:
             if len(pop) >= 2:
                 self._archive[pop.name] = (pop.genome.copy(), pop.generation.copy())
 
     # ------------------------------------------------------------------ senses
     def sense(self) -> None:
-        cfg = self.config
-        prey, pred = self.prey, self.predators
-        size, torus = self.size, self.torus
+        pops = self.populations
+        cache: dict[tuple[int, int], sensors.Neighbours] = {}
 
-        prey_prey = sensors.Neighbours(prey.pos, prey.pos, size, torus, same=True)
-        prey_pred = sensors.Neighbours(prey.pos, pred.pos, size, torus, same=False)
-        pred_prey = sensors.Neighbours(pred.pos, prey.pos, size, torus, same=False)
-        pred_pred = sensors.Neighbours(pred.pos, pred.pos, size, torus, same=True)
+        def nb(i: int, j: int) -> sensors.Neighbours:
+            if (i, j) not in cache:
+                cache[(i, j)] = sensors.Neighbours(pops[i].pos, pops[j].pos, self.size, self.torus, same=i == j)
+            return cache[(i, j)]
 
-        n = len(prey)
-        x = np.empty((n, prey.layout.n_in))
-        x[:, 0:4] = sensors.grass_probes(self.grass, prey.pos, prey.heading, cfg.prey.probe_distance, torus)
-        x[:, 4:7] = sensors.nearest_features(prey_pred, prey.heading, cfg.prey.vision)
-        x[:, 7:10] = sensors.group_features(prey_prey, prey.heading, cfg.prey.vision)
-        x[:, 10] = prey.energy / cfg.prey.max_energy
-        x[:, 11] = 1.0
-        prey.inputs = x
-
-        m = len(pred)
-        y = np.empty((m, pred.layout.n_in))
-        y[:, 0:3] = sensors.nearest_features(pred_prey, pred.heading, cfg.predator.vision)
-        y[:, 3:6] = sensors.group_features(pred_prey, pred.heading, cfg.predator.vision)
-        y[:, 6:9] = sensors.nearest_features(pred_pred, pred.heading, cfg.predator.vision)
-        y[:, 9] = pred.energy / cfg.predator.max_energy
-        y[:, 10] = 1.0
-        pred.inputs = y
+        for i, (pop, sc) in enumerate(self.species):
+            blocks, labels = self.layouts[i]
+            x = np.empty((len(pop), len(labels)))
+            for b in blocks:
+                cols = slice(b.start, b.start + b.width)
+                if b.kind == "grass":
+                    x[:, cols] = sensors.grass_probes(self.grass, pop.pos, pop.heading, sc.probe_distance, self.torus)
+                elif b.kind in ("food_nearest", "threat", "self_nearest"):
+                    x[:, cols] = sensors.nearest_features(nb(i, b.target), pop.heading, sc.vision)
+                elif b.kind in ("food_group", "self_group"):
+                    x[:, cols] = sensors.group_features(nb(i, b.target), pop.heading, sc.vision)
+                elif b.kind == "energy":
+                    x[:, b.start] = pop.energy / sc.max_energy
+                elif b.kind == "bias":
+                    x[:, b.start] = 1.0
+            pop.inputs = x
 
     # ------------------------------------------------------------------ think + act
     def _think_and_move(self, pop: Population, sc: SpeciesConfig) -> None:
@@ -155,19 +189,25 @@ class World:
         pop.heading = pop.heading + out[:, 0] * sc.max_turn
         u = (out[:, 1] + 1.0) * 0.5  # throttle in [0, 1]
         pop.speed = u * sc.max_speed
+        previous = pop.pos
         pop.pos = pop.pos + pop.speed[:, None] * np.stack([np.cos(pop.heading), np.sin(pop.heading)], axis=1)
         wrap_positions(pop.pos, pop.heading, self.size, self.torus)
+        if sc.avoids_barren:
+            blocked = self.on_barren(pop.pos) & ~self.on_barren(previous)
+            if blocked.any():  # bump into the bank: stay put and turn around
+                pop.pos[blocked] = previous[blocked]
+                pop.heading[blocked] += np.pi
+                pop.speed[blocked] = 0.0
         pop.energy = pop.energy - (sc.base_cost + sc.move_cost * u * u)
         pop.age = pop.age + 1
 
     # ------------------------------------------------------------------ eating
-    def _graze(self, ev: TickEvents) -> None:
-        prey, sc = self.prey, self.config.prey
-        if len(prey) == 0:
+    def _graze(self, pop: Population, sc: SpeciesConfig, ev: TickEvents) -> None:
+        if len(pop) == 0:
             return
         h, w = self.grass.shape
-        ix = np.clip(np.floor(prey.pos[:, 0]).astype(np.int64), 0, w - 1)
-        iy = np.clip(np.floor(prey.pos[:, 1]).astype(np.int64), 0, h - 1)
+        ix = np.clip(np.floor(pop.pos[:, 0]).astype(np.int64), 0, w - 1)
+        iy = np.clip(np.floor(pop.pos[:, 1]).astype(np.int64), 0, h - 1)
         cell = iy * w + ix
         flat = self.grass.ravel()
         demand = np.bincount(cell, minlength=flat.size).astype(np.float64) * sc.bite
@@ -176,43 +216,54 @@ class World:
         eaten = sc.bite * share[cell]
         np.subtract.at(flat, cell, eaten)
         np.maximum(flat, 0.0, out=flat)
-        prey.energy = np.minimum(prey.energy + eaten * sc.grass_energy, sc.max_energy)
+        pop.energy = np.minimum(pop.energy + eaten * sc.grass_energy, sc.max_energy)
         ev.grass_eaten += float(eaten.sum())
 
-    def _hunt(self, ev: TickEvents) -> np.ndarray:
-        """Predators catch the nearest prey in reach. Returns a mask of prey that survive."""
-        prey, pred, sc = self.prey, self.predators, self.config.predator
-        alive = np.ones(len(prey), dtype=bool)
+    def _hunt(self, i: int, alive: list[np.ndarray], ev: TickEvents) -> None:
+        """Hunters of species ``i`` catch the nearest edible animal in reach (updates ``alive``)."""
+        pred, sc = self.populations[i], self.config.species[i]
         pred.digest = np.maximum(pred.digest - 1, 0)
-        if len(prey) == 0 or len(pred) == 0:
-            return alive
-        nb = sensors.Neighbours(pred.pos, prey.pos, self.size, self.torus, same=False)
-        target, dist = nb.nearest()
-        hunters = np.nonzero((dist < sc.catch_radius) & (pred.digest == 0))[0]
+        foods = [j for j in self.food[i] if len(self.populations[j])]
+        if len(pred) == 0 or not foods:
+            return
+        # nearest still-alive target over every food species
+        best_d = np.full(len(pred), np.inf)
+        best_sp = np.full(len(pred), -1)
+        best_ix = np.full(len(pred), -1)
+        for j in foods:
+            nb = sensors.Neighbours(pred.pos, self.populations[j].pos, self.size, self.torus, same=False)
+            nb.d2[:, ~alive[j]] = np.inf
+            target, dist = nb.nearest()
+            closer = dist < best_d
+            best_d[closer], best_sp[closer], best_ix[closer] = dist[closer], j, target[closer]
+        hunters = np.nonzero((best_d < sc.catch_radius) & (pred.digest == 0))[0]
         if hunters.size == 0:
-            return alive
-        # Random order so that ties between predators are not biased by index.
+            return
+        # Random order so that ties between hunters are not biased by index.
         hunters = hunters[self.rng.permutation(hunters.size)]
-        _, first = np.unique(target[hunters], return_index=True)
+        key = best_sp[hunters] * (1 << 40) + best_ix[hunters]
+        _, first = np.unique(key, return_index=True)
         winners = hunters[first]
-        victims = target[winners]
-        gain = sc.catch_energy + sc.catch_energy_fraction * np.maximum(prey.energy[victims], 0.0)
-        pred.energy[winners] = np.minimum(pred.energy[winners] + gain, sc.max_energy)
-        pred.digest[winners] = sc.digest_ticks
-        pred.catches[winners] += 1
-        alive[victims] = False
-        ev.prey_eaten += int(victims.size)
-        return alive
+        for j in np.unique(best_sp[winners]):
+            w = winners[best_sp[winners] == j]
+            victims = best_ix[w]
+            prey = self.populations[j]
+            gain = sc.catch_energy + sc.catch_energy_fraction * np.maximum(prey.energy[victims], 0.0)
+            pred.energy[w] = np.minimum(pred.energy[w] + gain, sc.max_energy)
+            pred.digest[w] = sc.digest_ticks
+            pred.catches[w] += 1
+            alive[j][victims] = False
+            ev.add(prey.name, "eaten", victims.size)
+            ev.add(pred.name, "catches", victims.size)
 
     # ------------------------------------------------------------------ life cycle
-    def _cull(self, pop: Population, sc: SpeciesConfig, alive: np.ndarray) -> tuple[int, int]:
+    def _cull(self, pop: Population, sc: SpeciesConfig, alive: np.ndarray, ev: TickEvents) -> None:
         starved = pop.energy <= 0
         old = (pop.age >= sc.max_age) & ~starved
         keep = alive & ~starved & ~old
-        n_starved = int((starved & alive).sum())
-        n_old = int((old & alive).sum())
+        ev.add(pop.name, "starved", int((starved & alive).sum()))
+        ev.add(pop.name, "old_age", int((old & alive).sum()))
         pop.keep(keep)
-        return n_starved, n_old
 
     def _reproduce(self, pop: Population, sc: SpeciesConfig) -> int:
         ready = np.nonzero((pop.energy >= sc.reproduce_threshold) & (pop.age >= sc.reproduce_min_age))[0]
@@ -231,6 +282,9 @@ class World:
         pos = pop.pos[ready] + offset
         heading = self.rng.uniform(-np.pi, np.pi, n)
         wrap_positions(pos, heading, self.size, self.torus)
+        if sc.avoids_barren:  # never born on a sand bank
+            bad = self.on_barren(pos)
+            pos[bad] = pop.pos[ready][bad]
         pop.add(
             pos=pos,
             heading=heading,
@@ -250,21 +304,26 @@ class World:
 
     # ------------------------------------------------------------------ main loop
     def step(self) -> TickEvents:
-        cfg = self.config
         ev = TickEvents()
+        for pop in self.populations:
+            ev.counts[pop.name] = dict.fromkeys(EVENT_KINDS, 0)
+        species = self.species
         self.sense()
-        self._think_and_move(self.prey, cfg.prey)
-        self._think_and_move(self.predators, cfg.predator)
-        self._graze(ev)
-        prey_alive = self._hunt(ev)
-        ev.prey_starved, ev.prey_old_age = self._cull(self.prey, cfg.prey, prey_alive)
-        ev.predator_starved, ev.predator_old_age = self._cull(
-            self.predators, cfg.predator, np.ones(len(self.predators), dtype=bool)
-        )
-        ev.prey_births = self._reproduce(self.prey, cfg.prey)
-        ev.predator_births = self._reproduce(self.predators, cfg.predator)
-        ev.prey_immigrants = self._immigrate(self.prey, cfg.prey)
-        ev.predator_immigrants = self._immigrate(self.predators, cfg.predator)
+        for pop, sc in species:
+            self._think_and_move(pop, sc)
+        for pop, sc in species:
+            if sc.grazes:
+                self._graze(pop, sc, ev)
+        alive = [np.ones(len(pop), dtype=bool) for pop in self.populations]
+        for i in range(len(species)):
+            if self.food[i]:
+                self._hunt(i, alive, ev)
+        for (pop, sc), mask in zip(species, alive):
+            self._cull(pop, sc, mask, ev)
+        for pop, sc in species:
+            ev.add(pop.name, "births", self._reproduce(pop, sc))
+        for pop, sc in species:
+            ev.add(pop.name, "immigrants", self._immigrate(pop, sc))
         self._regrow()
         self.tick += 1
         if self.tick % 250 == 0:
@@ -279,9 +338,15 @@ class World:
             "fertility": self.fertility,
             "rng_state": np.array(repr(self.rng.bit_generator.state)),
         }
-        for pop in (self.prey, self.predators):
+        for pop in self.populations:
             for key, value in pop.state_dict().items():
                 data[f"{pop.name}.{key}"] = value
+        # state that steers immigration: without it a resumed run drifts from the original
+        for name, (genome, generation) in self._archive.items():
+            data[f"archive.{name}.genome"] = genome
+            data[f"archive.{name}.generation"] = generation
+        for name, tick in self._last_immigration.items():
+            data[f"last_immigration.{name}"] = np.array(tick)
         return data
 
     def load_state_dict(self, data) -> None:
@@ -292,6 +357,10 @@ class World:
         self.fertility = np.array(data["fertility"])
         self.rock = self.fertility == 0
         self.rng.bit_generator.state = ast.literal_eval(str(data["rng_state"]))
-        for pop in (self.prey, self.predators):
+        for pop in self.populations:
             prefix = f"{pop.name}."
             pop.load_state_dict({k[len(prefix) :]: data[k] for k in data if k.startswith(prefix)})
+            if f"archive.{pop.name}.genome" in data:
+                self._archive[pop.name] = (np.array(data[f"archive.{pop.name}.genome"]), np.array(data[f"archive.{pop.name}.generation"]))
+            if f"last_immigration.{pop.name}" in data:
+                self._last_immigration[pop.name] = int(data[f"last_immigration.{pop.name}"])

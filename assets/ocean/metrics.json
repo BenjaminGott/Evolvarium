@@ -1,0 +1,319 @@
+{
+  "run": {
+    "ticks": 130000,
+    "seed": 42,
+    "checkpoint": "tick_0110000.npz",
+    "generation_mean_at_checkpoint": {
+      "sardine": 524.8242473555737,
+      "tuna": 212.0,
+      "shark": 54.0
+    },
+    "generation_max_final": {
+      "sardine": 619.0,
+      "tuna": 235.0,
+      "shark": 61.0
+    }
+  },
+  "totals": {
+    "sardine_births": 150833.0,
+    "sardine_starved": 29271.0,
+    "sardine_old_age": 52390.0,
+    "sardine_eaten": 70328.0,
+    "sardine_immigrants": 1048.0,
+    "sardine_catches": 0.0,
+    "tuna_births": 13428.0,
+    "tuna_starved": 8746.0,
+    "tuna_old_age": 2457.0,
+    "tuna_eaten": 2490.0,
+    "tuna_immigrants": 236.0,
+    "tuna_catches": 70328.0,
+    "shark_births": 436.0,
+    "shark_starved": 691.0,
+    "shark_old_age": 81.0,
+    "shark_eaten": 0.0,
+    "shark_immigrants": 341.0,
+    "shark_catches": 2490.0
+  },
+  "populations": {
+    "sardine": {
+      "min": 0.0,
+      "mean": 474.62546375893584,
+      "max": 1406.0,
+      "near_floor_share": 0.14776943263053116
+    },
+    "tuna": {
+      "min": 0.0,
+      "mean": 63.05574156184961,
+      "max": 284.0,
+      "near_floor_share": 0.19210931137453624
+    },
+    "shark": {
+      "min": 1.0,
+      "mean": 4.498054474708171,
+      "max": 34.0,
+      "near_floor_share": 0.8184779657949507
+    }
+  },
+  "oscillations": {
+    "sardine->tuna": {
+      "period_ticks": 1110.0,
+      "period_autocorrelation": 0.787538316877006,
+      "lag_ticks": 350.0,
+      "lag_correlation": 0.4717109522788854
+    },
+    "tuna->shark": {
+      "period_ticks": 1120.0,
+      "period_autocorrelation": 0.398591224304631,
+      "lag_ticks": 440.0,
+      "lag_correlation": 0.29422982191691227
+    }
+  },
+  "arenas": {
+    "gen1": {
+      "sardine": {
+        "eaten_fraction": 0.595,
+        "catches_per_1000": NaN,
+        "flee_alignment": -0.006679523812395932,
+        "chase_alignment": NaN,
+        "speed_threat": 0.46466709540697276,
+        "speed_calm": 0.4575465822352523,
+        "speed_hunting": NaN,
+        "speed_idle": NaN,
+        "grass_alignment": 0.44378145886453746,
+        "clark_evans": 0.9607209891245083,
+        "refuge_threat": 0.15208191835976914,
+        "refuge_calm": 0.24490441289619072
+      },
+      "tuna": {
+        "eaten_fraction": 0.47222222222222227,
+        "catches_per_1000": 9.252813853908409,
+        "flee_alignment": -0.0006383186893440055,
+        "chase_alignment": 0.017949111436890028,
+        "speed_threat": 0.4748305239277051,
+        "speed_calm": 0.48243462284570365,
+        "speed_hunting": 0.47766071729638826,
+        "speed_idle": 0.7629196325819648,
+        "grass_alignment": NaN,
+        "clark_evans": 0.9398488360506159,
+        "refuge_threat": 0.0,
+        "refuge_calm": 0.0
+      },
+      "shark": {
+        "eaten_fraction": NaN,
+        "catches_per_1000": 3.939042672322594,
+        "flee_alignment": NaN,
+        "chase_alignment": 0.052509295424897774,
+        "speed_threat": NaN,
+        "speed_calm": NaN,
+        "speed_hunting": 0.40920340997091076,
+        "speed_idle": 0.5486995827908383,
+        "grass_alignment": NaN,
+        "clark_evans": 0.9677634439286495,
+        "refuge_threat": NaN,
+        "refuge_calm": NaN
+      }
+    },
+    "evolved": {
+      "sardine": {
+        "eaten_fraction": 0.5275,
+        "catches_per_1000": NaN,
+        "flee_alignment": 0.4929261596150775,
+        "chase_alignment": NaN,
+        "speed_threat": 0.9077467592263688,
+        "speed_calm": 0.7972705523513778,
+        "speed_hunting": NaN,
+        "speed_idle": NaN,
+        "grass_alignment": 0.6445301973973824,
+        "clark_evans": 0.9181197495885384,
+        "refuge_threat": 0.09698203999089011,
+        "refuge_calm": 0.1731027233737763
+      },
+      "tuna": {
+        "eaten_fraction": 0.11666666666666665,
+        "catches_per_1000": 7.174017881848465,
+        "flee_alignment": 0.2830151777137289,
+        "chase_alignment": 0.6835859968955086,
+        "speed_threat": 0.8873619104256822,
+        "speed_calm": 0.9240899969491624,
+        "speed_hunting": 0.9155950355149494,
+        "speed_idle": NaN,
+        "grass_alignment": NaN,
+        "clark_evans": 0.5393954599350249,
+        "refuge_threat": 0.0,
+        "refuge_calm": 0.0
+      },
+      "shark": {
+        "eaten_fraction": NaN,
+        "catches_per_1000": 1.1937432876362217,
+        "flee_alignment": NaN,
+        "chase_alignment": -0.0721228030517876,
+        "speed_threat": NaN,
+        "speed_calm": NaN,
+        "speed_hunting": 0.7382910874847471,
+        "speed_idle": 0.9997862930646216,
+        "grass_alignment": NaN,
+        "clark_evans": 0.6250144758282925,
+        "refuge_threat": NaN,
+        "refuge_calm": NaN
+      }
+    },
+    "only_sardine": {
+      "sardine": {
+        "eaten_fraction": 0.11833333333333333,
+        "catches_per_1000": NaN,
+        "flee_alignment": 0.2384731274566856,
+        "chase_alignment": NaN,
+        "speed_threat": 0.905968385301144,
+        "speed_calm": 0.7342337679538602,
+        "speed_hunting": NaN,
+        "speed_idle": NaN,
+        "grass_alignment": 0.5850009575954146,
+        "clark_evans": 0.8491027647434275,
+        "refuge_threat": 0.11690419536936882,
+        "refuge_calm": 0.19137589194767823
+      },
+      "tuna": {
+        "eaten_fraction": 0.4166666666666667,
+        "catches_per_1000": 2.0389114894930085,
+        "flee_alignment": 0.007002017215977183,
+        "chase_alignment": 0.2075381872655776,
+        "speed_threat": 0.4554998088164733,
+        "speed_calm": 0.45138724133570324,
+        "speed_hunting": 0.4529817765259425,
+        "speed_idle": NaN,
+        "grass_alignment": NaN,
+        "clark_evans": 0.9847443389972242,
+        "refuge_threat": 0.0,
+        "refuge_calm": 0.0
+      },
+      "shark": {
+        "eaten_fraction": NaN,
+        "catches_per_1000": 3.5338287134259687,
+        "flee_alignment": NaN,
+        "chase_alignment": 0.06065806709577274,
+        "speed_threat": NaN,
+        "speed_calm": NaN,
+        "speed_hunting": 0.3924815622789399,
+        "speed_idle": 0.3418373948106776,
+        "grass_alignment": NaN,
+        "clark_evans": 0.9570751831911014,
+        "refuge_threat": NaN,
+        "refuge_calm": NaN
+      }
+    },
+    "only_tuna": {
+      "sardine": {
+        "eaten_fraction": 0.8633333333333333,
+        "catches_per_1000": NaN,
+        "flee_alignment": 0.03709387252750078,
+        "chase_alignment": NaN,
+        "speed_threat": 0.46445628015232376,
+        "speed_calm": 0.46481745326036333,
+        "speed_hunting": NaN,
+        "speed_idle": NaN,
+        "grass_alignment": 0.43720751304531297,
+        "clark_evans": 0.7814931252006033,
+        "refuge_threat": 0.25041054330008783,
+        "refuge_calm": 0.31795683804033126
+      },
+      "tuna": {
+        "eaten_fraction": 0.16111111111111112,
+        "catches_per_1000": 10.513749717184524,
+        "flee_alignment": 0.21515613772345463,
+        "chase_alignment": 0.180226210862695,
+        "speed_threat": 0.82971163387373,
+        "speed_calm": 0.8109919917729712,
+        "speed_hunting": 0.8349760636665211,
+        "speed_idle": 0.5234635963711622,
+        "grass_alignment": NaN,
+        "clark_evans": 0.6570626362876048,
+        "refuge_threat": 0.0,
+        "refuge_calm": 0.0
+      },
+      "shark": {
+        "eaten_fraction": NaN,
+        "catches_per_1000": 1.390392522540971,
+        "flee_alignment": NaN,
+        "chase_alignment": 0.11229240983806232,
+        "speed_threat": NaN,
+        "speed_calm": NaN,
+        "speed_hunting": 0.3924636946144919,
+        "speed_idle": 0.35156078764285553,
+        "grass_alignment": NaN,
+        "clark_evans": 0.9874977901536331,
+        "refuge_threat": NaN,
+        "refuge_calm": NaN
+      }
+    },
+    "only_shark": {
+      "sardine": {
+        "eaten_fraction": 0.5908333333333333,
+        "catches_per_1000": NaN,
+        "flee_alignment": 0.0026659443512470067,
+        "chase_alignment": NaN,
+        "speed_threat": 0.4602031461406639,
+        "speed_calm": 0.4610691107169911,
+        "speed_hunting": NaN,
+        "speed_idle": NaN,
+        "grass_alignment": 0.44001131969554863,
+        "clark_evans": 0.9475570238954486,
+        "refuge_threat": 0.1458834182971612,
+        "refuge_calm": 0.2840847625053575
+      },
+      "tuna": {
+        "eaten_fraction": 0.4666666666666666,
+        "catches_per_1000": 9.200830567167765,
+        "flee_alignment": -0.008241243047311532,
+        "chase_alignment": 0.03139382000054117,
+        "speed_threat": 0.4662897987471093,
+        "speed_calm": 0.4889544235096706,
+        "speed_hunting": 0.4781286293112222,
+        "speed_idle": NaN,
+        "grass_alignment": NaN,
+        "clark_evans": 1.003393982511955,
+        "refuge_threat": 0.0,
+        "refuge_calm": 0.0
+      },
+      "shark": {
+        "eaten_fraction": NaN,
+        "catches_per_1000": 4.075040636298496,
+        "flee_alignment": NaN,
+        "chase_alignment": -0.1865204674123416,
+        "speed_threat": NaN,
+        "speed_calm": NaN,
+        "speed_hunting": 0.5454246514220783,
+        "speed_idle": 0.9990495690994529,
+        "grass_alignment": NaN,
+        "clark_evans": 0.6653710737009012,
+        "refuge_threat": NaN,
+        "refuge_calm": NaN
+      }
+    }
+  },
+  "champions": {
+    "sardine": {
+      "uid": 127303,
+      "tick": 110000,
+      "generation": 520,
+      "catches": 0,
+      "children": 11,
+      "age": 443
+    },
+    "tuna": {
+      "uid": 13662,
+      "tick": 130000,
+      "generation": 231,
+      "catches": 11,
+      "children": 2,
+      "age": 1052
+    },
+    "shark": {
+      "uid": 758,
+      "tick": 130000,
+      "generation": 56,
+      "catches": 15,
+      "children": 4,
+      "age": 2163
+    }
+  }
+}

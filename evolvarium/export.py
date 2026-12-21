@@ -37,24 +37,11 @@ def frames(
 
 def _palette_image(first: Image.Image, colours: int) -> Image.Image:
     """Palette = the renderer's key colours (animals, UI) + the best colours of the first frame."""
-    keys = [
-        render.LAPIN,
-        render.LAPIN_EDGE,
-        render.RENARD,
-        render.RENARD_EDGE,
-        render.INK,
-        render.HUD_BG,
-        render.HUD_TEXT,
-        render.PANEL_BG,
-        render.SERIES_PREY,
-        render.SERIES_PRED,
-        render.GRID,
-        render.PIERRE,
-    ]
-    keys += sprites.SPRITE_COLOURS
-    # half-tones between animals and the ground, for anti-aliased edges
-    for a in (render.RENARD, render.LAPIN, sprites.FOX_BODY, sprites.RABBIT_BODY):
-        for b in (render.BEIGE, render.OLIVE, render.SAPIN):
+    keys = [render.INK, render.HUD_BG, render.HUD_TEXT, render.PANEL_BG, render.GRID, render.MUTED]
+    keys += [render.PIERRE, render.SABLE] + list(sprites.SPRITE_COLOURS)
+    # half-tones between animal bodies and the ground, for anti-aliased edges
+    for a in (sprites.FOX_BODY, sprites.RABBIT_BODY, sprites.SARDINE_BODY, sprites.TUNA_BODY, sprites.SHARK_BODY):
+        for b in (render.BEIGE, render.OLIVE, render.SAPIN, render.ABYSSE, render.BLEU):
             keys.append(tuple((np.array(a) + np.array(b)) // 2))
     base = first.quantize(colors=colours - len(keys), method=Image.Quantize.MEDIANCUT)
     pal = base.getpalette()[: 3 * (colours - len(keys))]

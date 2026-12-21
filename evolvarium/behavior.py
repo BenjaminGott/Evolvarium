@@ -2,12 +2,12 @@
 
 All indices are computed from what each animal *perceived* (its sensor inputs)
 and what it *did* (its brain outputs) on the same tick, so they describe the
-policy itself and not side effects of the map.
+policy itself and not side effects of the map. Works for any food web.
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import replace
 
 import numpy as np
 
@@ -16,31 +16,34 @@ from .geometry import pairwise_delta
 from .population import Population
 from .world import World
 
-
-@dataclass
-class BehaviourReport:
-    ticks: int
-    prey_eaten_fraction: float  # share of the starting rabbits eaten by foxes
-    catches_per_fox_per_1000: float
-    flee_alignment: float  # mean cos(heading after turn, away from nearest fox); random ~ 0
-    prey_speed_threat: float  # throttle in [0,1] when a fox is visible
-    prey_speed_calm: float  # throttle in [0,1] otherwise
-    chase_alignment: float  # mean cos(heading after turn, toward nearest rabbit); random ~ 0
-    fox_speed_hunting: float
-    fox_speed_idle: float
-    clark_evans_prey: float  # nearest-neighbour index: 1 = random, < 1 = clustered
-    surround_index: float  # 1 - |mean direction of foxes around a rabbit|; higher = more encircled
-    grass_alignment: float  # rabbits: share of turns toward the greener side
-
-    def as_dict(self) -> dict[str, float]:
-        return asdict(self)
+# Per-species metrics (NaN when they do not apply to that species):
+METRICS = (
+    "eaten_fraction",  # share of the starting individuals eaten
+    "catches_per_1000",  # catches per hunter per 1000 ticks
+    "flee_alignment",  # mean cos(new heading, away from the nearest visible hunter); random ~ 0
+    "chase_alignment",  # mean cos(new heading, toward the nearest visible prey); random ~ 0
+    "speed_threat",  # throttle in [0, 1] when a hunter is visible
+    "speed_calm",  # throttle when no hunter is visible
+    "speed_hunting",  # throttle when a prey is visible
+    "speed_idle",  # throttle when no prey is visible
+    "grass_alignment",  # grazers: share of turns toward the greener side
+    "clark_evans",  # nearest-neighbour index: 1 = random, < 1 = clustered
+    "refuge_threat",  # share standing on barren cells (a refuge if hunters cannot enter) when a hunter is visible
+    "refuge_calm",  # same share when no hunter is visible
+)
 
 
-def _turn_alignment(pop: Population, offset: int, sign: float, max_turn: float) -> tuple[np.ndarray, np.ndarray]:
+def _block(world: World, i: int, kind: str):
+    for b in world.layouts[i][0]:
+        if b.kind == kind:
+            return b
+    return None
+
+
+def _turn_alignment(pop: Population, start: int, sign: float, max_turn: float) -> tuple[np.ndarray, np.ndarray]:
     """cos of the angle between the new heading and a target, for animals that see the target."""
-    prox = pop.inputs[:, offset]
-    seen = prox > 0
-    bearing = np.arctan2(pop.inputs[seen, offset + 1], pop.inputs[seen, offset + 2])
+    seen = pop.inputs[:, start] > 0
+    bearing = np.arctan2(pop.inputs[seen, start + 1], pop.inputs[seen, start + 2])
     turn = pop.outputs[seen, 0] * max_turn
     return sign * np.cos(bearing - turn), seen
 
@@ -57,100 +60,89 @@ def _clark_evans(pos: np.ndarray, size: np.ndarray, torus: bool) -> float:
     return float(observed / expected)
 
 
-def _surround(world: World, radius: float = 8.0) -> list[float]:
-    prey, pred = world.prey, world.predators
-    if len(prey) == 0 or len(pred) < 2:
-        return []
-    dx, dy = pairwise_delta(prey.pos, pred.pos, world.size, world.torus)
-    near = dx * dx + dy * dy < radius * radius
-    rows = np.nonzero(near.sum(axis=1) >= 2)[0]
-    out = []
-    for i in rows:
-        ang = np.arctan2(dy[i, near[i]], dx[i, near[i]])
-        out.append(1.0 - float(np.hypot(np.cos(ang).mean(), np.sin(ang).mean())))
-    return out
-
-
-def measure(world: World, ticks: int) -> BehaviourReport:
-    """Run ``world`` for ``ticks`` ticks and measure behaviour along the way."""
-    cfg = world.config
-    flee, chase, grass_turn = [], [], []
-    speed_threat, speed_calm, speed_hunt, speed_idle = [], [], [], []
-    ce, surround = [], []
-    catches = 0
-    fox_ticks = 0
-    n0 = len(world.prey)
+def measure(world: World, ticks: int) -> dict[str, dict[str, float]]:
+    """Run ``world`` for ``ticks`` ticks and measure every species' behaviour."""
+    names = [p.name for p in world.populations]
+    samples = {s: {m: [] for m in METRICS} for s in names}
+    n0 = {p.name: max(len(p), 1) for p in world.populations}
+    eaten = dict.fromkeys(names, 0)
+    catches = dict.fromkeys(names, 0)
+    hunter_ticks = dict.fromkeys(names, 0)
     for t in range(ticks):
         ev = world.step()  # inputs/outputs now hold what was sensed and decided this tick
-        catches += ev.prey_eaten
-        fox_ticks += len(world.predators)
-        prey, pred = world.prey, world.predators
-        # Rows of inputs/outputs were compacted together with the population, so they line up.
-        if len(prey):
-            a, seen = _turn_alignment(prey, 4, -1.0, cfg.prey.max_turn)
-            flee.append(a)
-            throttle = (prey.outputs[:, 1] + 1) / 2
-            speed_threat.append(throttle[seen])
-            speed_calm.append(throttle[~seen])
-            left, right = prey.inputs[:, 1], prey.inputs[:, 3]
-            differs = np.abs(left - right) > 0.05
-            turned = prey.outputs[differs, 0]  # >0 turns toward +angle = "right" probe side
-            greener_right = right[differs] > left[differs]
-            grass_turn.append(np.where(greener_right, turned > 0, turned < 0).astype(float))
-        if len(pred):
-            a, seen = _turn_alignment(pred, 0, 1.0, cfg.predator.max_turn)
-            chase.append(a)
-            throttle = (pred.outputs[:, 1] + 1) / 2
-            speed_hunt.append(throttle[seen])
-            speed_idle.append(throttle[~seen])
-        if t % 10 == 0:
-            ce.append(_clark_evans(prey.pos, world.size, world.torus))
-            surround.extend(_surround(world))
+        for i, (pop, sc) in enumerate(world.species):
+            s = pop.name
+            eaten[s] += ev.get(s, "eaten")
+            catches[s] += ev.get(s, "catches")
+            hunter_ticks[s] += len(pop)
+            if len(pop) == 0:
+                continue
+            out = samples[s]
+            throttle = (pop.outputs[:, 1] + 1) / 2
+            threat = _block(world, i, "threat")
+            if threat is not None:
+                a, seen = _turn_alignment(pop, threat.start, -1.0, sc.max_turn)
+                out["flee_alignment"].append(a)
+                out["speed_threat"].append(throttle[seen])
+                out["speed_calm"].append(throttle[~seen])
+                on_barren = world.on_barren(pop.pos).astype(float)
+                out["refuge_threat"].append(on_barren[seen])
+                out["refuge_calm"].append(on_barren[~seen])
+            food = _block(world, i, "food_nearest")
+            if food is not None:
+                a, seen = _turn_alignment(pop, food.start, 1.0, sc.max_turn)
+                out["chase_alignment"].append(a)
+                out["speed_hunting"].append(throttle[seen])
+                out["speed_idle"].append(throttle[~seen])
+            grass = _block(world, i, "grass")
+            if grass is not None:
+                left, right = pop.inputs[:, grass.start + 1], pop.inputs[:, grass.start + 3]
+                differs = np.abs(left - right) > 0.05
+                turned = pop.outputs[differs, 0]  # > 0 turns toward the "right" probe
+                greener_right = right[differs] > left[differs]
+                out["grass_alignment"].append(np.where(greener_right, turned > 0, turned < 0).astype(float))
+            if t % 10 == 0:
+                out["clark_evans"].append(np.array([_clark_evans(pop.pos, world.size, world.torus)]))
 
-    def cat(xs):
-        xs = [x for x in xs if np.size(x)]
-        return float(np.concatenate(xs).mean()) if xs else float("nan")
-
-    return BehaviourReport(
-        ticks=ticks,
-        prey_eaten_fraction=catches / max(n0, 1),
-        catches_per_fox_per_1000=1000.0 * catches / max(fox_ticks, 1),
-        flee_alignment=cat(flee),
-        prey_speed_threat=cat(speed_threat),
-        prey_speed_calm=cat(speed_calm),
-        chase_alignment=cat(chase),
-        fox_speed_hunting=cat(speed_hunt),
-        fox_speed_idle=cat(speed_idle),
-        clark_evans_prey=float(np.nanmean(ce)) if ce else float("nan"),
-        surround_index=float(np.mean(surround)) if surround else float("nan"),
-        grass_alignment=cat(grass_turn),
-    )
+    report: dict[str, dict[str, float]] = {}
+    for pop, sc in world.species:
+        s = pop.name
+        r = {}
+        for m in METRICS:
+            xs = [x for x in samples[s][m] if np.size(x)]
+            vals = np.concatenate(xs) if xs else np.array([])
+            vals = vals[np.isfinite(vals)]
+            r[m] = float(vals.mean()) if vals.size else float("nan")
+        hunted = any(s in other.animal_food for other in world.config.species)
+        r["eaten_fraction"] = eaten[s] / n0[s] if hunted else float("nan")
+        r["catches_per_1000"] = 1000.0 * catches[s] / max(hunter_ticks[s], 1) if sc.animal_food else float("nan")
+        report[s] = r
+    return report
 
 
 def arena(
     config: Config,
-    prey_pool: np.ndarray | None,
-    predator_pool: np.ndarray | None,
+    pools: dict[str, np.ndarray | None],
     seed: int,
     ticks: int = 600,
-    n_prey: int = 300,
-    n_pred: int = 30,
-) -> BehaviourReport:
+    sizes: dict[str, int] | None = None,
+) -> dict[str, dict[str, float]]:
     """A fresh world (same map for a given seed) populated from gene pools.
 
-    ``None`` means random brains (what generation 1 looks like). Reproduction and
-    immigration are switched off so the measurement only reflects the policies.
-    Keep ``ticks`` below the rabbits' ``max_age`` so nobody dies of old age.
+    ``pools[name] = None`` (or a missing name) means random brains, i.e. what
+    generation 1 looks like. Reproduction and immigration are switched off so
+    the measurement only reflects the policies. Keep ``ticks`` below every
+    species' ``max_age`` so nobody dies of old age.
     """
-    cfg = replace(
-        config,
-        seed=seed,
-        prey=replace(config.prey, initial=n_prey, min_population=0, reproduce_threshold=float("inf")),
-        predator=replace(config.predator, initial=n_pred, min_population=0, reproduce_threshold=float("inf")),
-    )
-    world = World(cfg)
+    sizes = sizes or {}
+    species = [
+        replace(sc, initial=sizes.get(sc.name, sc.initial), min_population=0, reproduce_threshold=float("inf"))
+        for sc in config.species
+    ]
+    world = World(replace(config, seed=seed, species=species))
     rng = np.random.default_rng(seed + 1)
-    for pop, pool in ((world.prey, prey_pool), (world.predators, predator_pool)):
+    for pop in world.populations:
+        pool = pools.get(pop.name)
         if pool is not None and len(pool):
             pop.genome = pool[rng.integers(0, len(pool), len(pop))].copy()
     return measure(world, ticks)

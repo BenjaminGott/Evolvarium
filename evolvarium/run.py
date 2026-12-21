@@ -9,6 +9,7 @@ import numpy as np
 import yaml
 
 from .config import Config, from_dict
+from .sensors import RESOURCE_NAMES
 from .stats import StatsLogger, load_csv
 from .world import World
 
@@ -53,7 +54,7 @@ def run_headless(
         yaml.safe_dump(config.to_dict(), fh, sort_keys=False, allow_unicode=True)
 
     ticks = config.run.ticks if ticks is None else ticks
-    log = StatsLogger()
+    log = StatsLogger([sc.name for sc in config.species])
     checkpoints = list_checkpoints(out) if resume else []
     if checkpoints:
         world = load_world(checkpoints[-1], config)
@@ -74,12 +75,13 @@ def run_headless(
             row = log.snapshot(world)
             if progress_every and t % progress_every == 0:
                 elapsed = time.time() - start
-                print(
-                    f"tick {t:>7d} | lapins {row['prey']:>4d} (gén. {row['prey_gen_mean']:6.1f}) "
-                    f"| renards {row['predators']:>3d} (gén. {row['predator_gen_mean']:6.1f}) "
-                    f"| herbe {row['grass']:.2f} | {(t - first_tick) / max(elapsed, 1e-9):6.0f} ticks/s",
-                    flush=True,
+                parts = " | ".join(
+                    f"{sc.label} {int(row[sc.name]):>4d} (gén. {row[sc.name + '_gen_mean']:6.1f})"
+                    for sc in config.species
                 )
+                speed = (t - first_tick) / max(elapsed, 1e-9)
+                resource = RESOURCE_NAMES.get(config.world.palette, "herbe")
+                print(f"tick {t:>7d} | {parts} | {resource} {row['grass']:.2f} | {speed:6.0f} ticks/s", flush=True)
         if t % config.run.checkpoint_every == 0:
             save_checkpoint(world, out / "checkpoints" / f"tick_{t:07d}.npz")
             log.save_csv(out / "stats.csv")

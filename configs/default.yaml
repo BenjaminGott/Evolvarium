@@ -1,10 +1,12 @@
-# Evolvarium: default run. Every number of the simulation is here.
+# Evolvarium, la prairie : lapins et renards. Every number of the simulation is here.
 seed: 42
+title: Evolvarium
 
 world:
   width: 160          # world units (1 unit = 1 grass cell)
   height: 100
   torus: true         # false = bounded box with walls
+  palette: meadow
   grass:
     initial: 0.6
     regrow_rate: 0.02   # logistic regrowth, scaled by local fertility
@@ -12,48 +14,60 @@ world:
     rock_fraction: 0.12
     fertility_smoothing: 7
 
-prey:                 # rabbits
-  initial: 300
-  max_population: 1500
-  min_population: 30  # floor: immigrants cloned from the gene pool
-  radius: 0.6
-  vision: 13.0
-  max_speed: 1.0
-  max_turn: 0.4
-  initial_energy: 40.0
-  max_energy: 100.0
-  reproduce_threshold: 60.0
-  reproduce_min_age: 25
-  birth_fraction: 0.4
-  parent_fraction: 0.5
-  base_cost: 0.05
-  move_cost: 0.12
-  max_age: 700
-  bite: 0.2
-  grass_energy: 5.0
-  probe_distance: 3.0
+species:
+  - name: rabbit
+    label: lapins
+    eats: [grass]
+    self_sense: group   # perceives the centroid of its visible herd
+    sprite: rabbit
+    colour: "#14805C"
+    initial: 300
+    max_population: 1500
+    min_population: 30  # floor: immigrants cloned from the gene pool
+    radius: 0.6
+    vision: 13.0
+    max_speed: 1.0
+    max_turn: 0.4
+    initial_energy: 40.0
+    max_energy: 100.0
+    reproduce_threshold: 60.0
+    reproduce_min_age: 25
+    birth_fraction: 0.4
+    parent_fraction: 0.5
+    base_cost: 0.05
+    move_cost: 0.12
+    max_age: 700
+    bite: 0.2
+    grass_energy: 5.0
+    probe_distance: 3.0
 
-predator:             # foxes
-  initial: 20
-  max_population: 250
-  min_population: 6
-  radius: 0.9
-  vision: 18.0
-  max_speed: 1.1
-  max_turn: 0.3
-  initial_energy: 60.0
-  max_energy: 160.0
-  reproduce_threshold: 120.0
-  reproduce_min_age: 60
-  birth_fraction: 0.4
-  parent_fraction: 0.5
-  base_cost: 0.11
-  move_cost: 0.25
-  max_age: 1500
-  catch_radius: 0.9
-  catch_energy: 17.0
-  catch_energy_fraction: 0.3
-  digest_ticks: 25
+  - name: fox
+    label: renards
+    eats: [rabbit]
+    self_sense: nearest # perceives its nearest fellow fox
+    sprite: fox
+    colour: "#D4823A"
+    initial: 20
+    max_population: 250
+    min_population: 6
+    radius: 0.9
+    vision: 18.0
+    max_speed: 1.1
+    max_turn: 0.3
+    initial_energy: 60.0
+    max_energy: 160.0
+    reproduce_threshold: 120.0
+    reproduce_min_age: 60
+    birth_fraction: 0.4
+    parent_fraction: 0.5
+    base_cost: 0.11
+    move_cost: 0.25
+    max_age: 1500
+    catch_radius: 0.9
+    catch_energy: 17.0
+    catch_energy_fraction: 0.3
+    digest_ticks: 25
+    arena_size: 30      # foxes in the before/after arenas
 
 brain:
   hidden: 8

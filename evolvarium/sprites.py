@@ -27,6 +27,20 @@ FOX_DARK = (112, 50, 22)
 FOX_WHITE = (247, 240, 226)
 FOX_EDGE = (54, 28, 14)
 
+# Sardine
+SARDINE_BODY = (204, 220, 230)
+SARDINE_BACK = (96, 132, 162)
+SARDINE_EDGE = (24, 44, 64)
+# Tuna
+TUNA_BODY = (86, 128, 186)
+TUNA_BACK = (40, 66, 112)
+TUNA_FIN = (238, 200, 70)
+TUNA_EDGE = (12, 22, 40)
+# Shark
+SHARK_BODY = (156, 164, 174)
+SHARK_DARK = (98, 106, 118)
+SHARK_EDGE = (26, 30, 36)
+
 SPRITE_COLOURS = [
     RABBIT_BODY,
     RABBIT_EAR,
@@ -37,6 +51,16 @@ SPRITE_COLOURS = [
     FOX_DARK,
     FOX_WHITE,
     FOX_EDGE,
+    SARDINE_BODY,
+    SARDINE_BACK,
+    SARDINE_EDGE,
+    TUNA_BODY,
+    TUNA_BACK,
+    TUNA_FIN,
+    TUNA_EDGE,
+    SHARK_BODY,
+    SHARK_DARK,
+    SHARK_EDGE,
 ]
 
 
@@ -113,6 +137,66 @@ def draw_fox(ppu: float, size: float = 1.0) -> pygame.Surface:
     return _outlined(surf, FOX_EDGE, max(1, round(ppu * 0.09)))
 
 
+def draw_sardine(ppu: float, size: float = 1.0) -> pygame.Surface:
+    """Small silver fish with a blue back and a forked tail, facing +x (1 = 2 units long)."""
+    k = size
+    surf, px = _canvas(1.05 * k, 0.45 * k, ppu)
+    tail = [(-0.55 * k, 0), (-1.0 * k, -0.32 * k), (-0.85 * k, 0), (-1.0 * k, 0.32 * k)]
+    pygame.draw.polygon(surf, SARDINE_BACK, px(tail))
+    pygame.draw.polygon(surf, SARDINE_BODY, px(_ellipse(0.0, 0, 0.72 * k, 0.24 * k)))
+    pygame.draw.polygon(surf, SARDINE_BACK, px(_ellipse(-0.05 * k, 0, 0.55 * k, 0.08 * k)))
+    for side in (-1, 1):
+        pygame.draw.polygon(surf, SARDINE_EDGE, px(_ellipse(0.5 * k, side * 0.1 * k, 0.05 * k, 0.05 * k, n=8)))
+    return _outlined(surf, SARDINE_EDGE, max(1, round(ppu * 0.07)))
+
+
+def draw_tuna(ppu: float, size: float = 1.0) -> pygame.Surface:
+    """Spindle-shaped fish, dark back, yellow finlets and crescent tail, facing +x (1 = 3 units long)."""
+    k = size
+    surf, px = _canvas(1.55 * k, 0.75 * k, ppu)
+    tail = [(-0.85 * k, 0), (-1.5 * k, -0.62 * k), (-1.2 * k, 0), (-1.5 * k, 0.62 * k)]
+    pygame.draw.polygon(surf, TUNA_FIN, px(tail))
+    for side in (-1, 1):  # pectoral fins
+        fin = [(0.25 * k, side * 0.25 * k), (-0.35 * k, side * 0.62 * k), (-0.05 * k, side * 0.22 * k)]
+        pygame.draw.polygon(surf, TUNA_FIN, px(fin))
+    pygame.draw.polygon(surf, TUNA_BODY, px(_ellipse(0.0, 0, 1.0 * k, 0.36 * k)))
+    pygame.draw.polygon(surf, TUNA_BACK, px(_ellipse(-0.05 * k, 0, 0.8 * k, 0.14 * k)))
+    for x in (-0.45, -0.6, -0.75):  # finlets along the back
+        pygame.draw.polygon(surf, TUNA_FIN, px(_ellipse(x * k, 0, 0.05 * k, 0.05 * k, n=8)))
+    for side in (-1, 1):
+        pygame.draw.polygon(surf, TUNA_EDGE, px(_ellipse(0.72 * k, side * 0.15 * k, 0.06 * k, 0.06 * k, n=8)))
+    return _outlined(surf, TUNA_EDGE, max(1, round(ppu * 0.08)))
+
+
+def draw_shark(ppu: float, size: float = 1.0) -> pygame.Surface:
+    """Grey shark seen from above: pointed snout, wide pectoral fins, tall tail, facing +x (1 = 4 units long)."""
+    k = size
+    surf, px = _canvas(2.1 * k, 1.05 * k, ppu)
+    tail = [(-1.2 * k, 0), (-2.05 * k, -0.55 * k), (-1.65 * k, 0), (-1.9 * k, 0.32 * k)]
+    pygame.draw.polygon(surf, SHARK_DARK, px(tail))
+    for side in (-1, 1):  # pectoral fins swept back
+        fin = [(0.45 * k, side * 0.25 * k), (-0.45 * k, side * 1.0 * k), (-0.15 * k, side * 0.25 * k)]
+        pygame.draw.polygon(surf, SHARK_DARK, px(fin))
+    body = _ellipse(-0.1 * k, 0, 1.3 * k, 0.36 * k)
+    pygame.draw.polygon(surf, SHARK_BODY, px(body))
+    snout = [(0.9 * k, -0.26 * k), (1.75 * k, 0), (0.9 * k, 0.26 * k)]
+    pygame.draw.polygon(surf, SHARK_BODY, px(snout))
+    pygame.draw.polygon(surf, SHARK_DARK, px(_ellipse(-0.25 * k, 0, 0.35 * k, 0.1 * k)))  # dorsal fin seen from above
+    for side in (-1, 1):
+        pygame.draw.polygon(surf, SHARK_EDGE, px(_ellipse(1.05 * k, side * 0.17 * k, 0.06 * k, 0.06 * k, n=8)))
+    return _outlined(surf, SHARK_EDGE, max(1, round(ppu * 0.08)))
+
+
+# kind -> (draw function, nominal body radius, display multiplier, colour for the "simple" skin, edge)
+SPRITES = {
+    "rabbit": (draw_rabbit, 0.6, 1.5, (246, 241, 226), RABBIT_EDGE),
+    "fox": (draw_fox, 0.9, 1.3, (196, 98, 45), FOX_EDGE),
+    "sardine": (draw_sardine, 0.5, 1.4, SARDINE_BODY, SARDINE_EDGE),
+    "tuna": (draw_tuna, 0.8, 1.2, TUNA_BODY, TUNA_EDGE),
+    "shark": (draw_shark, 1.1, 1.1, SHARK_BODY, SHARK_EDGE),
+}
+
+
 class SpriteSheet:
     """Pre-rotated, anti-aliased copies of one sprite, looked up by heading."""
 
@@ -141,9 +225,8 @@ class SpriteSheet:
         )
 
 
-def rabbit_sheet(scale: float, size: float = 1.0) -> SpriteSheet:
-    return SpriteSheet(draw_rabbit(scale * SUPERSAMPLE, size))
+def sheet(kind: str, scale: float, radius: float) -> SpriteSheet:
+    """Sprite sheet for ``kind`` at ``scale`` pixels per world unit, sized from the body ``radius``."""
+    draw, r0, mult, _, _ = SPRITES[kind]
+    return SpriteSheet(draw(scale * SUPERSAMPLE, mult * radius / r0))
 
-
-def fox_sheet(scale: float, size: float = 1.0) -> SpriteSheet:
-    return SpriteSheet(draw_fox(scale * SUPERSAMPLE, size))

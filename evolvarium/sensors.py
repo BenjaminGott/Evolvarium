@@ -8,38 +8,66 @@ and ``0`` at the edge of vision (or when nothing is visible).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from .geometry import pairwise_delta, wrap_angle
 
-PREY_INPUTS = [
-    "herbe ici",
-    "herbe à gauche",
-    "herbe devant",
-    "herbe à droite",
-    "renard: proximité",
-    "renard: sin(angle)",
-    "renard: cos(angle)",
-    "troupeau: densité",
-    "troupeau: sin(angle)",
-    "troupeau: cos(angle)",
-    "énergie",
-    "biais",
-]
+RESOURCE_NAMES = {"meadow": "herbe", "ocean": "plancton"}
 
-PREDATOR_INPUTS = [
-    "lapin: proximité",
-    "lapin: sin(angle)",
-    "lapin: cos(angle)",
-    "groupe de lapins: densité",
-    "groupe de lapins: sin(angle)",
-    "groupe de lapins: cos(angle)",
-    "renard voisin: proximité",
-    "renard voisin: sin(angle)",
-    "renard voisin: cos(angle)",
-    "énergie",
-    "biais",
-]
+
+def singular(label: str) -> str:
+    """'lapins' -> 'lapin' (labels are French plurals)."""
+    return label[:-1] if label.endswith("s") else label
+
+
+@dataclass(frozen=True)
+class SenseBlock:
+    kind: str  # "grass", "food_nearest", "food_group", "threat", "self_group", "self_nearest", "energy", "bias"
+    target: int  # species index (-1 when not about a species)
+    start: int  # first input column
+    width: int
+
+
+def input_layout(config, i: int) -> tuple[list[SenseBlock], list[str]]:
+    """Input columns of species ``i``: what it senses, in order, and human-readable labels.
+
+    Order: grass probes (grazers), then for each animal food its nearest
+    individual and group centroid, then the nearest individual of each species
+    that hunts it, then its own kind, then energy and bias.
+    """
+    species = config.species
+    me = species[i]
+    names = [s.name for s in species]
+    resource = RESOURCE_NAMES.get(config.world.palette, "herbe")
+    blocks: list[SenseBlock] = []
+    labels: list[str] = []
+
+    def add(kind: str, target: int, names_: list[str]) -> None:
+        blocks.append(SenseBlock(kind, target, len(labels), len(names_)))
+        labels.extend(names_)
+
+    def triple(prefix: str, first: str = "proximité") -> list[str]:
+        return [f"{prefix}: {first}", f"{prefix}: sin(angle)", f"{prefix}: cos(angle)"]
+
+    if me.grazes:
+        add("grass", -1, [f"{resource} ici", f"{resource} à gauche", f"{resource} devant", f"{resource} à droite"])
+    for food in me.animal_food:
+        j = names.index(food)
+        add("food_nearest", j, triple(singular(species[j].label)))
+        add("food_group", j, triple(f"groupe de {species[j].label}", "densité"))
+    for j, other in enumerate(species):
+        if me.name in other.animal_food:
+            add("threat", j, triple(singular(other.label)))
+    if me.self_sense == "group":
+        add("self_group", i, triple("congénères", "densité"))
+    else:
+        add("self_nearest", i, triple(f"{singular(me.label)} voisin"))
+    add("energy", -1, ["énergie"])
+    add("bias", -1, ["biais"])
+    return blocks, labels
+
 
 OUTPUTS = ["rotation", "vitesse"]
 

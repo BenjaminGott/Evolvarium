@@ -18,8 +18,6 @@ SURFACE = "#F7F3EA"
 INK = "#282A26"
 MUTED = "#6F6A5E"
 GRID = "#E2DACA"
-PREY = "#14805C"
-PRED = "#D4823A"
 POS = "#14805C"
 NEG = "#C2410C"
 
@@ -52,7 +50,7 @@ def _style() -> None:
 
 
 def _thousands(x, _pos=None) -> str:
-    return f"{x/1000:.0f}k" if abs(x) >= 1000 else f"{x:.0f}"
+    return f"{x/1000:g}k" if abs(x) >= 1000 else f"{x:.0f}"
 
 
 def _smooth(y: np.ndarray, k: int) -> np.ndarray:
@@ -63,36 +61,44 @@ def _smooth(y: np.ndarray, k: int) -> np.ndarray:
     return np.convolve(pad, kernel, mode="valid")
 
 
-def populations(stats: dict[str, np.ndarray], path: str | Path) -> None:
-    """Rabbits and foxes over the whole run, one panel each (shared time axis)."""
+def populations(stats: dict[str, np.ndarray], species, path: str | Path) -> None:
+    """Every species over the whole run, one panel each (shared time axis, no dual axis)."""
     _style()
     t = stats["tick"]
-    fig, axes = plt.subplots(2, 1, figsize=(11, 5.6), sharex=True, gridspec_kw={"hspace": 0.18})
-    for ax, key, colour, name in ((axes[0], "prey", PREY, "lapins"), (axes[1], "predators", PRED, "renards")):
-        ax.plot(t, stats[key], color=colour, linewidth=1.2)
+    n = len(species)
+    fig, axes = plt.subplots(n, 1, figsize=(11, 2.8 * n), sharex=True, gridspec_kw={"hspace": 0.18})
+    for ax, sc in zip(np.atleast_1d(axes), species):
+        ax.plot(t, stats[sc.name], color=sc.colour, linewidth=1.2)
         ax.set_ylim(0, None)
-        ax.set_ylabel(name)
+        ax.set_ylabel(sc.label)
         ax.yaxis.set_major_formatter(_thousands)
+    axes = np.atleast_1d(axes)
     axes[0].set_title("Populations au fil du temps")
-    axes[1].set_xlabel("tick")
-    axes[1].xaxis.set_major_formatter(plt.FuncFormatter(_thousands))
+    axes[-1].set_xlabel("tick")
+    axes[-1].xaxis.set_major_formatter(plt.FuncFormatter(_thousands))
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
-def cycles(stats: dict[str, np.ndarray], path: str | Path, start: int, length: int) -> None:
-    """Zoom on a window, both species indexed to their own mean (100 = mean) to show the phase lag."""
+def cycles(stats: dict[str, np.ndarray], species, path: str | Path, start: int, length: int) -> None:
+    """Zoom on a window, every species indexed to its own mean (100 = mean) to show the phase lags."""
     _style()
     t = stats["tick"]
     sel = (t >= start) & (t < start + length)
     fig, ax = plt.subplots(figsize=(11, 4.2))
-    for key, colour, name in (("prey", PREY, "lapins"), ("predators", PRED, "renards")):
-        y = stats[key][sel].astype(float)
-        idx = 100 * _smooth(y, 5) / y.mean()
-        ax.plot(t[sel], idx, color=colour)
-        ax.annotate(
-            name, (t[sel][-1], idx[-1]), xytext=(6, 0), textcoords="offset points", color=INK, va="center", fontsize=11
-        )
+    ends = []
+    for sc in species:
+        y = stats[sc.name][sel].astype(float)
+        idx = 100 * _smooth(y, 5) / max(y.mean(), 1e-9)
+        ax.plot(t[sel], idx, color=sc.colour)
+        ends.append([idx[-1], sc.label])
+    # direct labels at the right edge, nudged apart so they never collide
+    ends.sort(key=lambda e: e[0])
+    span = ax.get_ylim()[1] - ax.get_ylim()[0]
+    for k in range(1, len(ends)):
+        ends[k][0] = max(ends[k][0], ends[k - 1][0] + 0.07 * span)
+    for y_end, label in ends:
+        ax.annotate(label, (t[sel][-1], y_end), xytext=(6, 0), textcoords="offset points", color=INK, va="center")
     ax.axhline(100, color=MUTED, linewidth=0.8, linestyle="--")
     ax.set_ylabel("population (100 = moyenne)")
     ax.set_xlabel("tick")
@@ -103,39 +109,51 @@ def cycles(stats: dict[str, np.ndarray], path: str | Path, start: int, length: i
     plt.close(fig)
 
 
-def phase(stats: dict[str, np.ndarray], path: str | Path, start: int = 0, length: int | None = None) -> None:
-    """Phase portrait over a window: foxes vs rabbits, darker = later."""
+def phase(stats: dict[str, np.ndarray], pairs, path: str | Path, start: int = 0, length: int | None = None) -> None:
+    """Phase portraits (predator vs prey) over a window, one panel per pair; darker = later."""
     _style()
     t = stats["tick"]
     sel = (t >= start) & (t < start + length if length else True)
-    x = _smooth(stats["prey"][sel].astype(float), 9)
-    y = _smooth(stats["predators"][sel].astype(float), 9)
-    pts = np.stack([x, y], axis=1)
-    segs = np.stack([pts[:-1], pts[1:]], axis=1)
-    fig, ax = plt.subplots(figsize=(6.2, 5.6))
+    fig, axes = plt.subplots(1, len(pairs), figsize=(6.2 * len(pairs), 5.6))
     cmap = matplotlib.colors.LinearSegmentedColormap.from_list("t", ["#C9DCCF", "#0B4F38"])
-    lc = LineCollection(segs, cmap=cmap, linewidths=1.0, alpha=0.9)
-    lc.set_array(np.linspace(0, 1, len(segs)))
-    ax.add_collection(lc)
-    ax.set_xlim(0, x.max() * 1.05)
-    ax.set_ylim(0, y.max() * 1.08)
-    ax.set_xlabel("lapins")
-    ax.set_ylabel("renards")
-    ax.set_title(f"Portrait de phase (ticks {t[sel][0]/1000:.0f}k à {t[sel][-1]/1000:.0f}k)")
-    ax.text(0.98, 0.97, "plus foncé = plus tard", transform=ax.transAxes, ha="right", va="top", color=MUTED, fontsize=9)
+    for ax, (prey, hunter) in zip(np.atleast_1d(axes), pairs):
+        x = _smooth(stats[prey.name][sel].astype(float), 9)
+        y = _smooth(stats[hunter.name][sel].astype(float), 9)
+        pts = np.stack([x, y], axis=1)
+        segs = np.stack([pts[:-1], pts[1:]], axis=1)
+        lc = LineCollection(segs, cmap=cmap, linewidths=1.0, alpha=0.9)
+        lc.set_array(np.linspace(0, 1, len(segs)))
+        ax.add_collection(lc)
+        ax.set_xlim(0, max(x.max(), 1) * 1.05)
+        ax.set_ylim(0, max(y.max(), 1) * 1.08)
+        ax.set_xlabel(prey.label)
+        ax.set_ylabel(hunter.label)
+        ax.set_title(f"{hunter.label.capitalize()} vs {prey.label}")
+        ax.text(0.98, 0.97, "plus foncé = plus tard", transform=ax.transAxes, ha="right", va="top", color=MUTED, fontsize=9)
+    fig.suptitle(
+        f"Portrait de phase (ticks {t[sel][0]/1000:.0f}k à {t[sel][-1]/1000:.0f}k)",
+        x=0.02,
+        ha="left",
+        fontsize=13,
+        fontweight="bold",
+        color=INK,
+    )
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
-def generations(stats: dict[str, np.ndarray], path: str | Path) -> None:
+def generations(stats: dict[str, np.ndarray], species, path: str | Path) -> None:
     _style()
     t = stats["tick"]
     fig, ax = plt.subplots(figsize=(11, 3.6))
-    for key, colour, name in (("prey_gen_mean", PREY, "lapins"), ("predator_gen_mean", PRED, "renards")):
-        ax.plot(t, stats[key], color=colour)
+    for sc in species:
+        # an extinct tick has no mean generation: leave a gap instead of a drop to 0
+        y = np.where(stats[sc.name] > 0, stats[f"{sc.name}_gen_mean"], np.nan)
+        last = y[np.isfinite(y)][-1]
+        ax.plot(t, y, color=sc.colour)
         ax.annotate(
-            f"{name} ({stats[key][-1]:.0f})",
-            (t[-1], stats[key][-1]),
+            f"{sc.label} ({last:.0f})",
+            (t[-1], last),
             xytext=(6, 0),
             textcoords="offset points",
             va="center",
@@ -198,7 +216,7 @@ def brains(
 ) -> None:
     """Draw one network per entry: (layout, genome, input labels, title)."""
     _style()
-    fig, axes = plt.subplots(1, len(entries), figsize=(7.2 * len(entries), 5.6))
+    fig, axes = plt.subplots(1, len(entries), figsize=(7.2 * len(entries), 6.2))
     axes = np.atleast_1d(axes)
     for ax, (layout, genome, labels, title) in zip(axes, entries):
         _draw_brain(ax, layout, genome, labels, title)
@@ -223,9 +241,14 @@ def before_after(
         span = (hi - lo) or 1
         ax.plot([before, after], [0, 0], color=GRID, linewidth=3, zorder=1)
         ax.scatter([before], [0], s=90, color=MUTED, zorder=2)
-        ax.scatter([after], [0], s=90, color=PREY, zorder=3)
-        ax.annotate(fmt.format(before), (before, 0), xytext=(0, 9), textcoords="offset points", ha="center", color=MUTED, fontsize=9)
-        ax.annotate(fmt.format(after), (after, 0), xytext=(0, 9), textcoords="offset points", ha="center", color=INK, fontsize=9, weight="bold")
+        ax.scatter([after], [0], s=90, color=POS, zorder=3)
+        # close values: push the two labels apart so they do not collide
+        close = abs(after - before) < 0.12 * span
+        left_first = before <= after
+        b_off, b_ha = ((-6, "right") if left_first else (6, "left")) if close else (0, "center")
+        a_off, a_ha = ((6, "left") if left_first else (-6, "right")) if close else (0, "center")
+        ax.annotate(fmt.format(before), (before, 0), xytext=(b_off, 9), textcoords="offset points", ha=b_ha, color=MUTED, fontsize=9)
+        ax.annotate(fmt.format(after), (after, 0), xytext=(a_off, 9), textcoords="offset points", ha=a_ha, color=INK, fontsize=9, weight="bold")
         ax.set_xlim(lo - 0.12 * span, hi + 0.12 * span)
         ax.set_yticks([])
         ax.set_ylabel(label, rotation=0, ha="right", va="center", fontsize=10)
@@ -233,6 +256,9 @@ def before_after(
         for side in ("left", "bottom"):
             ax.spines[side].set_visible(False)
         ax.set_xticks([])
-    fig.suptitle(title, x=0.02, ha="left", fontsize=13, fontweight="bold", color=INK)
+    height = fig.get_figheight()
+    lines = title.count("\n") + 1
+    fig.subplots_adjust(top=1 - (0.35 + 0.25 * lines) / height)
+    fig.suptitle(title, x=0.02, y=1 - 0.12 / height, ha="left", va="top", fontsize=13, fontweight="bold", color=INK)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)

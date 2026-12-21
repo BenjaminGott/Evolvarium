@@ -1,6 +1,6 @@
 # Evolvarium
 
-**Un écosystème qui apprend tout seul.** Des lapins et des renards, chacun piloté par un minuscule réseau de neurones. Aucune stratégie n'est codée : fuir, chasser, attendre à l'affût… tout émerge de la sélection naturelle et des mutations.
+**Un écosystème qui apprend tout seul.** Deux mondes : une prairie avec des lapins et des renards, et [un océan](#deuxième-monde--locéan-à-trois-espèces) avec des sardines, des thons et des requins. Chaque animal est piloté par un minuscule réseau de neurones. Aucune stratégie n'est codée : fuir, chasser, attendre à l'affût… tout émerge de la sélection naturelle et des mutations.
 
 ![Evolvarium : la carte vivante après plus de 550 générations](assets/hero.gif)
 
@@ -78,6 +78,75 @@ Les lapins vivent vite (âge max 700 ticks) : génération moyenne **510** au ti
 
 Le lapin champion (génération 508, 5 petits) et le renard champion (génération 153, 16 proies dans sa vie) au tick 115 000. Vert = poids positif, rouge = négatif, épaisseur = intensité. Les liaisons faibles sont masquées.
 
+## Deuxième monde : l'océan à trois espèces
+
+![L'océan : sardines, thons et requins après plus de 600 générations de sardines](assets/ocean/hero.gif)
+
+<sub>Sardines argentées, thons bleu marine à nageoires jaunes, requins gris. Le plancton va du bleu abysse (rasé) au turquoise (dense). Les bancs de sable beige n'ont pas de plancton et sont trop peu profonds pour les thons et les requins.</sub>
+
+🎬 **Vidéo (48 s)** : [`assets/ocean/evolvarium.mp4`](assets/ocean/evolvarium.mp4), génération 1 puis l'océan évolué à partir du tick 122 450, jusqu'au boom des thons et des requins vers 129 000, avec les trois courbes de population en direct.
+
+Même moteur, une autre config ([`configs/ocean.yaml`](configs/ocean.yaml)) : une chaîne alimentaire à trois niveaux, **plancton → sardines → thons → requins**. Le thon est à la fois chasseur et chassé, ses entrées voient donc les sardines *et* les requins.
+
+| | Mange | Entrées du cerveau | Vision | Vitesse max |
+|---|---|---|---|---|
+| Sardine | plancton | 12 (plancton, thon le plus proche, son banc, énergie, biais) | 12 | 1,0 |
+| Thon | sardines | 14 (sardine la plus proche, banc de sardines, requin le plus proche, son banc, énergie, biais) | 18 | 1,1 |
+| Requin | thons | 11 (thon le plus proche, groupe de thons, requin voisin, énergie, biais) | 22 | 1,2 |
+
+Deux règles ajoutées au moteur pour ce monde, toutes deux dans le YAML :
+- **Bancs de sable refuges** (`avoids_barren: true`) : thons et requins ne peuvent pas y entrer, les sardines si. Rien n'y pousse, donc s'y cacher coûte de la nourriture.
+- **Immigration plafonnée** (`immigration_cooldown: 300`) : quand une espèce passe sous son plancher, des individus arrivent (copies mutées des survivants), mais au plus une fois tous les 300 ticks. Sans ce délai, le plancher nourrissait les requins à l'infini.
+
+### Ce qui a émergé dans l'océan
+
+Arène : même carte, 400 sardines, 60 thons, 12 requins, 600 ticks, reproduction coupée, 3 graines. Pour isoler ce que chaque espèce a appris, on fait évoluer **une seule espèce à la fois** face aux deux autres en génération 1. Les cerveaux évolués viennent du tick 110 000 (générations moyennes : sardines 525, thons 212, requins 54).
+
+![Génération 1 vs cerveaux évolués, océan](assets/ocean/before_after.png)
+
+![Avant / après dans l'océan : cerveaux aléatoires à gauche, évolués à droite](assets/ocean/avant_apres.gif)
+
+**Ce qui est apparu**
+
+- **Les sardines fuient et sprintent.** Face à des thons de génération 1, elles sont mangées à **12 %** au lieu de **60 %**. Leur cap s'aligne sur la direction opposée au thon (cos = **+0,49** contre −0,01), et elles nagent à **91 %** de leur vitesse max quand un thon est en vue, contre 80 % au calme (génération 1 : 46 % dans les deux cas).
+- **Les sardines broutent mieux** : 64 % se dirigent vers le plancton le plus dense, contre 44 %.
+- **Les thons apprennent deux métiers à la fois.** Comme chasseurs, leur cap vise la sardine (cos = **+0,68** contre +0,02) et ils mangent 86 % des sardines naïves en 600 ticks, contre 60 %. Comme proies, ils fuient les requins (cos = +0,28) et ne sont plus mangés qu'à **16 %** contre **47 %**.
+- **Les thons nagent en bancs.** L'indice de Clark-Evans (1 = placement aléatoire, plus bas = plus groupé) passe de 0,94 à **0,54**. C'est le seul regroupement net du projet : les lapins de la prairie ne l'ont jamais fait.
+- **Une course aux armements visible.** Quand sardines *et* thons sont évolués, 53 % des sardines sont mangées, presque autant qu'entre deux générations 1 (60 %). Chaque camp a progressé, et les deux progrès s'annulent.
+
+**Ce qui n'est pas apparu**
+
+- **Le refuge sur les bancs de sable.** Quand un thon est en vue, 10 % des sardines évoluées sont sur un banc, contre 15 % en génération 1. Elles ont préféré la fuite en eau libre, où le plancton est.
+- **Des requins chasseurs.** Leur cap ne vise pas mieux les thons (cos = −0,07 contre +0,05), ils attrapent 4,1 thons par requin et par 1 000 ticks contre 3,9, et nagent à fond en permanence. Il y a eu seulement **436 naissances de requins** en 130 000 ticks (contre 150 833 pour les sardines) et 341 immigrants : la sélection a eu trop peu de matière, et pendant ce temps les thons, 4 fois plus rapides à évoluer, apprenaient à fuir.
+
+### Les populations de l'océan
+
+![Populations des trois espèces](assets/ocean/populations.png)
+
+| Après les 19 500 premiers ticks | Moyenne | Min - max | Temps passé au plancher (± 2) |
+|---|---|---|---|
+| Sardines | 475 | 0 - 1 406 | 15 % |
+| Thons | 63 | 0 - 284 | 19 % |
+| Requins | 4,5 | 1 - 34 | 82 % |
+
+- **Sardines et thons oscillent** avec une période d'environ **1 110 ticks** ; le pic des thons suit celui des sardines d'environ **350 ticks** (corrélation 0,47).
+- **Les requins suivent les thons de loin** : décalage d'environ 440 ticks mais corrélation faible (0,29). Ils restent au plancher 82 % du temps et ne décollent que lors de grosses vagues de thons (vers 64 000, 101 000 et 129 000 ticks).
+- **Entre 30 000 et 48 000 ticks**, les thons sont restés rares et les sardines se sont stabilisées autour de 350 avec des oscillations amorties, avant que les thons ne reviennent.
+
+![Zoom sur les cycles, en indice 100 = moyenne de chaque espèce](assets/ocean/cycles.png)
+
+![Portraits de phase : thons contre sardines, requins contre thons](assets/ocean/phase.png)
+
+![Générations moyennes des trois espèces](assets/ocean/generations.png)
+
+Les sardines vivent vite (âge max 600 ticks) et atteignent la génération 613 ; les thons 233 ; les requins seulement 58.
+
+### Les champions de l'océan
+
+![Réseaux de la sardine, du thon et du requin champions](assets/ocean/brains.png)
+
+Sardine de génération 520 (11 petits), thon de génération 231 (11 sardines attrapées), requin de génération 56 (15 thons attrapés, 4 petits).
+
 ## Comment ça marche
 
 ### Le monde
@@ -88,6 +157,8 @@ Le lapin champion (génération 508, 5 petits) et le renard champion (générati
 
 ### Les sens (tous égocentrés)
 Une cible est codée par `(proximité, sin(angle), cos(angle))`, où l'angle est relatif au cap de l'animal et la proximité vaut 1 au contact et 0 au bord du champ de vision.
+
+Les entrées sont construites automatiquement à partir du réseau trophique déclaré dans le YAML (`eats: [...]`) : sondes de nourriture pour les brouteurs, plus proche individu + barycentre de chaque espèce-proie, plus proche individu de chaque espèce-prédateur, puis ses congénères, son énergie et un biais. Le même moteur fait tourner la prairie (2 espèces) et l'océan (3 espèces).
 
 | Lapin (12 entrées, vision 13) | Renard (11 entrées, vision 18) |
 |---|---|
@@ -130,26 +201,29 @@ python -m evolvarium run --out runs/default --resume --ticks 50000              
 python -m evolvarium gif --checkpoint <fichier.npz> --out film.mp4 --panel          # GIF ou MP4 selon l'extension
 python -m evolvarium run --seed 7 --out runs/seed7                                 # autre graine
 python -m evolvarium live --skin simple                                            # points et triangles au lieu des sprites
-pytest                                                                             # 17 tests
+python -m evolvarium live --config configs/ocean.yaml                              # l'océan à trois espèces
+python -m evolvarium run --config configs/ocean.yaml --out runs/ocean              # son run de référence (~30 min)
+python -m evolvarium assets runs/ocean --out assets/ocean                          # ses visuels
+pytest                                                                             # 20 tests
 ```
 
 ## Configuration et reproductibilité
 
-Tout est dans [`configs/default.yaml`](configs/default.yaml) : taille du monde, vitesse de repousse, vision, coûts, seuils, taux de mutation… Une clé inconnue lève une erreur, pour ne jamais lancer un run avec une faute de frappe silencieuse.
+Tout est dans [`configs/default.yaml`](configs/default.yaml) (la prairie) et [`configs/ocean.yaml`](configs/ocean.yaml) (l'océan) : qui mange qui, taille du monde, vitesse de repousse, vision, coûts, seuils, taux de mutation… Une clé inconnue lève une erreur, pour ne jamais lancer un run avec une faute de frappe silencieuse.
 
-Un run est entièrement déterminé par `(config, seed)` : un seul générateur NumPy, des checkpoints `.npz` qui incluent l'état du générateur, et un test qui vérifie que deux mondes de même graine restent identiques.
+Un run est entièrement déterminé par `(config, seed)` : un seul générateur NumPy, des checkpoints `.npz` qui incluent l'état du générateur, et des tests qui vérifient que deux mondes de même graine restent identiques, et qu'un run repris depuis un checkpoint suit exactement le run d'origine.
 
 ## Structure
 
 ```
 evolvarium/
-  config.py      dataclasses + chargement YAML
-  world.py       herbe, naissance, broutage, chasse, mort, reproduction, un tick
+  config.py      dataclasses + chargement YAML (N espèces, réseau trophique)
+  world.py       ressource, naissance, broutage, chasse, mort, reproduction, un tick
   sensors.py     sens vectorisés (plus proche voisin, barycentre, sondes d'herbe)
   brain.py       génomes, MLP batché, mutations
   population.py  stockage struct-of-arrays d'une espèce
   render.py      rendu Pygame (fenêtre ou hors écran)
-  sprites.py     lapins et renards dessinés en polygones, pré-tournés sur 64 caps
+  sprites.py     lapins, renards, sardines, thons et requins dessinés en polygones, pré-tournés sur 64 caps
   live.py        fenêtre interactive
   run.py         runs sans affichage, checkpoints
   stats.py       séries temporelles (CSV)
@@ -157,7 +231,8 @@ evolvarium/
   plots.py       figures matplotlib
   export.py      GIF (palette partagée + deltas transparents) et MP4
   assets.py      pipeline qui produit tout le dossier assets/
-configs/default.yaml
+configs/default.yaml   la prairie : lapins, renards
+configs/ocean.yaml     l'océan : sardines, thons, requins
 tests/
 ```
 

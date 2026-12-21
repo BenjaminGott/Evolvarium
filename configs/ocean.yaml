@@ -1,0 +1,122 @@
+# Evolvarium, l'océan : une chaîne alimentaire à trois niveaux.
+# plancton -> sardines -> thons -> requins
+seed: 42
+title: Evolvarium · Océan
+
+world:
+  width: 160
+  height: 100
+  torus: true
+  palette: ocean        # abyss blue, plankton teal, sand banks
+  grass:                # here the "grass" is plankton
+    initial: 0.6
+    regrow_rate: 0.02
+    seed_rate: 0.0005
+    rock_fraction: 0.15 # sand banks: no plankton grows there, too shallow for big fish
+    fertility_smoothing: 8
+
+species:
+  - name: sardine
+    label: sardines
+    feminine: true
+    eats: [grass]
+    self_sense: group   # perceives the centroid of its visible school
+    sprite: sardine
+    colour: "#1F77B4"
+    initial: 400
+    max_population: 1800
+    min_population: 40
+    immigration_cooldown: 300 # at most one rescue wave every 300 ticks
+    radius: 0.5
+    vision: 12.0
+    max_speed: 1.0
+    max_turn: 0.45
+    initial_energy: 40.0
+    max_energy: 100.0
+    reproduce_threshold: 60.0
+    reproduce_min_age: 25
+    birth_fraction: 0.4
+    parent_fraction: 0.5
+    base_cost: 0.05
+    move_cost: 0.12
+    max_age: 600
+    bite: 0.2
+    grass_energy: 5.0
+    probe_distance: 3.0
+
+  - name: tuna
+    label: thons
+    eats: [sardine]
+    self_sense: group
+    sprite: tuna
+    colour: "#D4823A"
+    initial: 40
+    max_population: 400
+    min_population: 8
+    immigration_cooldown: 300
+    radius: 0.8
+    vision: 18.0
+    max_speed: 1.1
+    max_turn: 0.33
+    initial_energy: 60.0
+    max_energy: 150.0
+    reproduce_threshold: 100.0
+    reproduce_min_age: 50
+    birth_fraction: 0.4
+    parent_fraction: 0.5
+    base_cost: 0.1
+    move_cost: 0.22
+    max_age: 1200
+    avoids_barren: true # cannot cross sand banks: sardines can hide there
+    catch_radius: 1.0
+    catch_energy: 20.0
+    catch_energy_fraction: 0.3
+    digest_ticks: 30
+    arena_size: 60
+
+  - name: shark
+    label: requins
+    eats: [tuna]
+    self_sense: nearest
+    sprite: shark
+    colour: "#7A4FA0"
+    initial: 8
+    max_population: 40
+    min_population: 3
+    immigration_cooldown: 300
+    radius: 1.1
+    vision: 22.0
+    max_speed: 1.2
+    max_turn: 0.25
+    initial_energy: 100.0
+    max_energy: 300.0
+    reproduce_threshold: 200.0
+    reproduce_min_age: 100
+    birth_fraction: 0.4
+    parent_fraction: 0.5
+    base_cost: 0.11
+    move_cost: 0.22
+    max_age: 2500
+    avoids_barren: true
+    catch_radius: 1.5
+    catch_energy: 50.0
+    catch_energy_fraction: 0.4
+    digest_ticks: 60
+    arena_size: 12
+
+brain:
+  hidden: 8
+  init_std: 1.0
+  mutation_rate: 0.15
+  mutation_std: 0.25
+
+run:
+  ticks: 130000
+  log_every: 10
+  checkpoint_every: 5000
+
+render:
+  scale: 6
+  gif_scale: 4
+  fps: 30
+  skin: sprites
