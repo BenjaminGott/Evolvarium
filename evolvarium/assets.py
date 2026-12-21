@@ -19,6 +19,18 @@ from .stats import load_csv
 from .world import World
 
 
+def liveliest_checkpoint(run_dir: Path, min_generation: float) -> Path | None:
+    """Among checkpoints past ``min_generation``, the one with the most foxes (best for a hero shot)."""
+    best, best_foxes = None, -1
+    for path in list_checkpoints(run_dir):
+        with np.load(path) as data:
+            gen = float(data["prey.generation"].mean()) if data["prey.generation"].size else 0.0
+            foxes = int(data["predators.generation"].size)
+        if gen >= min_generation and foxes > best_foxes:
+            best, best_foxes = path, foxes
+    return best
+
+
 def pick_checkpoint(run_dir: Path, target_generation: float) -> tuple[Path, float]:
     """First checkpoint whose mean rabbit generation reaches the target (else the last one)."""
     best = None
@@ -34,15 +46,29 @@ def pick_checkpoint(run_dir: Path, target_generation: float) -> tuple[Path, floa
 
 
 # ---------------------------------------------------------------------- numbers
-def oscillations(stats: dict[str, np.ndarray], burn_in: float = 0.15) -> dict[str, float]:
-    """Dominant period of the rabbit population and how far the foxes lag behind it."""
+def _high_pass(x: np.ndarray, window: int) -> np.ndarray:
+    """Remove slow trends (moving average over ``window`` samples)."""
+    if window <= 1 or len(x) <= window:
+        return x - x.mean()
+    k = np.ones(window) / window
+    trend = np.convolve(np.pad(x, (window // 2, window - 1 - window // 2), mode="edge"), k, mode="valid")
+    return x - trend
+
+
+def oscillations(stats: dict[str, np.ndarray], burn_in: float = 0.15, trend_ticks: int = 3000) -> dict[str, float]:
+    """Dominant period of the rabbit population and how far the foxes lag behind it.
+
+    Both series are high-passed (``trend_ticks`` moving average removed) so the
+    slow fox waves do not hide the fast predator / prey coupling.
+    """
     t = stats["tick"]
     sel = t >= t[-1] * burn_in
     dt = float(np.median(np.diff(t)))
     prey = stats["prey"][sel].astype(float)
     pred = stats["predators"][sel].astype(float)
-    p = prey - prey.mean()
-    q = pred - pred.mean()
+    w = max(1, int(trend_ticks / dt))
+    p = _high_pass(prey, w)
+    q = _high_pass(pred, w)
     n = len(p)
     ac = np.correlate(p, p, mode="full")[n - 1 :] / (p.var() * n)
     # first local maximum after the autocorrelation first goes negative
@@ -54,7 +80,7 @@ def oscillations(stats: dict[str, np.ndarray], burn_in: float = 0.15) -> dict[st
         period = peak * dt
     max_lag = int(period / dt) if np.isfinite(period) else n // 10
     lags = np.arange(0, max(max_lag, 2))
-    cc = np.array([np.dot(p[: n - k], q[k:]) / (n - k) for k in lags]) / (p.std() * q.std())
+    cc = np.array([np.corrcoef(p[: n - k], q[k:])[0, 1] for k in lags])
     lag = float(lags[int(np.argmax(cc))] * dt)
     return {
         "period_ticks": period,
@@ -67,7 +93,21 @@ def oscillations(stats: dict[str, np.ndarray], burn_in: float = 0.15) -> dict[st
         "predator_min": float(pred.min()),
         "predator_max": float(pred.max()),
         "predator_mean": float(pred.mean()),
+        "predator_floor_share": float((pred <= stats["predators"].min() + 2).mean()),
     }
+
+
+def busiest_window(stats: dict[str, np.ndarray], length: int, burn_in: float = 0.15) -> int:
+    """Start tick of the ``length``-tick window (after burn-in) with the most foxes on average."""
+    t = stats["tick"]
+    dt = float(np.median(np.diff(t)))
+    w = max(1, int(length / dt))
+    fox = stats["predators"].astype(float)
+    csum = np.concatenate([[0.0], np.cumsum(fox)])
+    means = (csum[w:] - csum[:-w]) / w
+    first = int(np.searchsorted(t, t[-1] * burn_in))
+    i = first + int(np.argmax(means[first:]))
+    return int(t[i])
 
 
 def _mean_reports(reports: list[BehaviourReport]) -> dict[str, float]:
@@ -106,7 +146,7 @@ def _populated_world(config: Config, seed: int, prey_pool, fox_pool, prey_gen=No
     return world
 
 
-def hero_gif(world: World, path: Path, scale: int, n_frames: int = 120, steps: int = 3, fps: int = 15) -> None:
+def hero_gif(world: World, path: Path, scale: int, n_frames: int = 100, steps: int = 3, fps: int = 15) -> None:
     renderer = Renderer(world, scale, panel=False)
     write_gif(frames(renderer, n_frames, steps), path, fps=fps)
 
@@ -177,7 +217,7 @@ def build_assets(
     out_dir: str | Path = "assets",
     target_generation: float = 500,
     eval_seeds=(1, 2, 3),
-    eval_ticks: int = 1500,
+    eval_ticks: int = 600,
     gifs: bool = True,
     video: bool = True,
 ) -> dict:
@@ -199,7 +239,8 @@ def build_assets(
     plots.populations(stats, out / "populations.png")
     window = min(30_000, int(t_end * 0.4))
     plots.cycles(stats, out / "cycles.png", start=int(t_end - window), length=window)
-    plots.phase(stats, out / "phase.png", start=int(t_end * 0.15))
+    phase_start = busiest_window(stats, 8_000)
+    plots.phase(stats, out / "phase.png", start=phase_start, length=8_000)
     plots.generations(stats, out / "generations.png")
 
     world = load_world(ckpt, config)
@@ -243,9 +284,14 @@ def build_assets(
     g1, ev = arenas["gen1"], arenas["evolved"]
     plots.before_after(
         [
-            ("survie des lapins\n(1 500 ticks)", g1["prey_survivors"], ev["prey_survivors"], "{:.0%}"),
+            (
+                "lapins mangés en 600 ticks\n(face à des renards gén. 1)",
+                g1["prey_eaten_fraction"],
+                arenas["evolved_prey_vs_gen1_foxes"]["prey_eaten_fraction"],
+                "{:.0%}",
+            ),
             ("fuite: cos(cap, opposé au renard)", g1["flee_alignment"], ev["flee_alignment"], "{:+.2f}"),
-            ("vitesse lapin si renard en vue", g1["prey_speed_threat"], ev["prey_speed_threat"], "{:.0%}"),
+            ("vitesse des renards sans proie en vue", g1["fox_speed_idle"], ev["fox_speed_idle"], "{:.0%}"),
             ("lapins vers l'herbe la plus verte", g1["grass_alignment"], ev["grass_alignment"], "{:.0%}"),
             ("chasse: cos(cap, vers le lapin)", g1["chase_alignment"], ev["chase_alignment"], "{:+.2f}"),
             (
@@ -254,9 +300,9 @@ def build_assets(
                 arenas["gen1_prey_vs_evolved_foxes"]["catches_per_fox_per_1000"],
                 "{:.1f}",
             ),
-            ("agrégation (Clark-Evans, <1 = groupé)", g1["clark_evans_prey"], ev["clark_evans_prey"], "{:.2f}"),
         ],
         out / "before_after.png",
+        title=f"Génération 1 (gris) → {gen_label.lower()} (vert)",
     )
 
     totals = {
@@ -293,7 +339,8 @@ def build_assets(
 
     if gifs:
         print("GIFs...", flush=True)
-        hero_gif(load_world(ckpt, config), out / "hero.gif", config.render.gif_scale)
+        hero_ckpt = liveliest_checkpoint(run_dir, target_generation) or ckpt
+        hero_gif(load_world(hero_ckpt, config), out / "hero.gif", config.render.gif_scale)
         before_after_gif(config, prey_pool, fox_pool, prey_gen, fox_gen, gen_label, out / "avant_apres.gif")
     if video:
         print("vidéo...", flush=True)

@@ -103,10 +103,11 @@ def cycles(stats: dict[str, np.ndarray], path: str | Path, start: int, length: i
     plt.close(fig)
 
 
-def phase(stats: dict[str, np.ndarray], path: str | Path, start: int = 0) -> None:
-    """Phase portrait: foxes vs rabbits, darker = later."""
+def phase(stats: dict[str, np.ndarray], path: str | Path, start: int = 0, length: int | None = None) -> None:
+    """Phase portrait over a window: foxes vs rabbits, darker = later."""
     _style()
-    sel = stats["tick"] >= start
+    t = stats["tick"]
+    sel = (t >= start) & (t < start + length if length else True)
     x = _smooth(stats["prey"][sel].astype(float), 9)
     y = _smooth(stats["predators"][sel].astype(float), 9)
     pts = np.stack([x, y], axis=1)
@@ -120,7 +121,7 @@ def phase(stats: dict[str, np.ndarray], path: str | Path, start: int = 0) -> Non
     ax.set_ylim(0, y.max() * 1.08)
     ax.set_xlabel("lapins")
     ax.set_ylabel("renards")
-    ax.set_title("Portrait de phase")
+    ax.set_title(f"Portrait de phase (ticks {t[sel][0]/1000:.0f}k à {t[sel][-1]/1000:.0f}k)")
     ax.text(0.98, 0.97, "plus foncé = plus tard", transform=ax.transAxes, ha="right", va="top", color=MUTED, fontsize=9)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -206,12 +207,14 @@ def brains(
         plt.Line2D([], [], color=NEG, linewidth=2.5, label="poids négatif"),
     ]
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.04), ncol=2, fontsize=10)
-    fig.text(0.5, -0.03, "épaisseur = |poids| · les liaisons faibles sont masquées", ha="center", color=MUTED, fontsize=9)
+    fig.text(0.5, -0.05, "épaisseur = |poids| · les liaisons faibles sont masquées", ha="center", color=MUTED, fontsize=9)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
-def before_after(rows: list[tuple[str, float, float, str]], path: str | Path) -> None:
+def before_after(
+    rows: list[tuple[str, float, float, str]], path: str | Path, title: str = "Génération 1 (gris) → génération évoluée (vert)"
+) -> None:
     """Dot plot: one row per metric, generation 1 vs evolved. rows = (label, before, after, fmt)."""
     _style()
     fig, axes = plt.subplots(len(rows), 1, figsize=(9, 0.95 * len(rows) + 0.6))
@@ -230,7 +233,6 @@ def before_after(rows: list[tuple[str, float, float, str]], path: str | Path) ->
         for side in ("left", "bottom"):
             ax.spines[side].set_visible(False)
         ax.set_xticks([])
-    first = np.atleast_1d(axes)[0]
-    first.set_title("Génération 1 (gris) → génération évoluée (vert)")
+    fig.suptitle(title, x=0.02, ha="left", fontsize=13, fontweight="bold", color=INK)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)

@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("run", help="dossier du run (ex. runs/default)")
     p.add_argument("--out", default="assets")
     p.add_argument("--generation", type=float, default=500, help="génération cible pour l'avant / après")
-    p.add_argument("--eval-ticks", type=int, default=1500)
+    p.add_argument("--eval-ticks", type=int, default=600)
     p.add_argument("--no-gif", action="store_true")
     p.add_argument("--no-video", action="store_true")
     p.set_defaults(func=_cmd_assets)
