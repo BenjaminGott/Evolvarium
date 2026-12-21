@@ -20,7 +20,7 @@ from .world import World
 @dataclass
 class BehaviourReport:
     ticks: int
-    prey_survivors: float  # rabbits alive at the end / at the start
+    prey_eaten_fraction: float  # share of the starting rabbits eaten by foxes
     catches_per_fox_per_1000: float
     flee_alignment: float  # mean cos(heading after turn, away from nearest fox); random ~ 0
     prey_speed_threat: float  # throttle in [0,1] when a fox is visible
@@ -113,7 +113,7 @@ def measure(world: World, ticks: int) -> BehaviourReport:
 
     return BehaviourReport(
         ticks=ticks,
-        prey_survivors=len(world.prey) / max(n0, 1),
+        prey_eaten_fraction=catches / max(n0, 1),
         catches_per_fox_per_1000=1000.0 * catches / max(fox_ticks, 1),
         flee_alignment=cat(flee),
         prey_speed_threat=cat(speed_threat),
@@ -132,7 +132,7 @@ def arena(
     prey_pool: np.ndarray | None,
     predator_pool: np.ndarray | None,
     seed: int,
-    ticks: int = 1500,
+    ticks: int = 600,
     n_prey: int = 300,
     n_pred: int = 30,
 ) -> BehaviourReport:
@@ -140,6 +140,7 @@ def arena(
 
     ``None`` means random brains (what generation 1 looks like). Reproduction and
     immigration are switched off so the measurement only reflects the policies.
+    Keep ``ticks`` below the rabbits' ``max_age`` so nobody dies of old age.
     """
     cfg = replace(
         config,

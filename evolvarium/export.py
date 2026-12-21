@@ -107,7 +107,7 @@ def write_gif(images: Iterable[np.ndarray], path: str | Path, fps: int = 20, col
     return len(out)
 
 
-def write_video(images: Iterable[np.ndarray], path: str | Path, fps: int = 30, crf: int = 27) -> int:
+def write_video(images: Iterable[np.ndarray], path: str | Path, fps: int = 30, crf: int = 31) -> int:
     """Write an H.264 MP4 (needs ``imageio-ffmpeg``). ``crf``: 18 = near lossless, 28 = small.
 
     Returns the number of frames.
@@ -119,7 +119,7 @@ def write_video(images: Iterable[np.ndarray], path: str | Path, fps: int = 30, c
         fps=fps,
         codec="libx264",
         quality=None,
-        output_params=["-crf", str(crf), "-preset", "slow"],
+        output_params=["-crf", str(crf), "-preset", "slow", "-movflags", "+faststart"],
         pixelformat="yuv420p",
         macro_block_size=8,
         ffmpeg_log_level="error",

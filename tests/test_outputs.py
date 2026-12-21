@@ -38,7 +38,7 @@ def test_gif_writer(tmp_path):
 
 def test_behaviour_report_is_finite_for_core_metrics():
     report = measure(tiny_world(), ticks=30)
-    assert 0 <= report.prey_survivors <= 2
+    assert 0 <= report.prey_eaten_fraction <= 1
     assert -1 <= report.flee_alignment <= 1 or np.isnan(report.flee_alignment)
 
 
@@ -46,6 +46,6 @@ def test_oscillation_period_of_a_sine():
     t = np.arange(0, 100_000, 10)
     prey = 300 + 100 * np.sin(2 * np.pi * t / 8000)
     pred = 50 + 20 * np.sin(2 * np.pi * (t - 1500) / 8000)
-    osc = oscillations({"tick": t, "prey": prey, "predators": pred}, burn_in=0.0)
+    osc = oscillations({"tick": t, "prey": prey, "predators": pred}, burn_in=0.0, trend_ticks=0)
     assert abs(osc["period_ticks"] - 8000) < 200
     assert abs(osc["fox_lag_ticks"] - 1500) < 200
