@@ -22,6 +22,8 @@ def _cmd_live(args: argparse.Namespace) -> None:
     from .world import World
 
     config = load_config(args.config, seed=args.seed)
+    if args.skin:
+        config.render.skin = args.skin
     world = load_world(args.checkpoint, config) if args.checkpoint else World(config)
     run_live(world, scale=args.scale or config.render.scale, fps=config.render.fps)
 
@@ -48,6 +50,8 @@ def _cmd_gif(args: argparse.Namespace) -> None:
     from .world import World
 
     config = load_config(args.config, seed=args.seed)
+    if args.skin:
+        config.render.skin = args.skin
     world = load_world(args.checkpoint, config) if args.checkpoint else World(config)
     renderer = Renderer(world, args.scale or config.render.gif_scale, panel=args.panel)
     images = frames(renderer, args.frames, args.steps)
@@ -73,14 +77,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--resume", action="store_true", help="reprendre depuis le dernier checkpoint de --out")
     p.set_defaults(func=_cmd_run)
 
+    def skin(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--skin", choices=["sprites", "simple"], default=None, help="apparence des animaux")
+
     p = sub.add_parser("live", help="fenêtre Pygame interactive")
     common(p)
+    skin(p)
     p.add_argument("--checkpoint", default=None, help="partir d'un checkpoint .npz")
     p.add_argument("--scale", type=int, default=None)
     p.set_defaults(func=_cmd_live)
 
     p = sub.add_parser("gif", help="exporter un GIF ou un MP4 (selon l'extension)")
     common(p)
+    skin(p)
     p.add_argument("--checkpoint", default=None)
     p.add_argument("--out", default="evolvarium.gif")
     p.add_argument("--frames", type=int, default=200)

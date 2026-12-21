@@ -4,7 +4,7 @@
 
 ![Evolvarium : la carte vivante après plus de 550 générations](assets/hero.gif)
 
-<sub>Lapins en blanc, renards en orange. L'herbe passe du beige (rasée) à l'olive puis au vert sapin (dense) ; le gris pierre est de la roche stérile.</sub>
+<sub>Lapins crème aux longues oreilles, renards roux à queue blanche, tous orientés selon leur cap. L'herbe passe du beige (rasée) à l'olive puis au vert sapin (dense) ; le gris pierre est de la roche stérile.</sub>
 
 🎬 **Vidéo (48 s)** : [`assets/evolvarium.mp4`](assets/evolvarium.mp4), génération 1 puis génération 510, avec les courbes de population en direct.
 
@@ -129,7 +129,8 @@ python -m evolvarium live --checkpoint runs/default/checkpoints/tick_0115000.npz
 python -m evolvarium run --out runs/default --resume --ticks 50000                 # prolonger un run
 python -m evolvarium gif --checkpoint <fichier.npz> --out film.mp4 --panel          # GIF ou MP4 selon l'extension
 python -m evolvarium run --seed 7 --out runs/seed7                                 # autre graine
-pytest                                                                             # 16 tests
+python -m evolvarium live --skin simple                                            # points et triangles au lieu des sprites
+pytest                                                                             # 17 tests
 ```
 
 ## Configuration et reproductibilité
@@ -148,6 +149,7 @@ evolvarium/
   brain.py       génomes, MLP batché, mutations
   population.py  stockage struct-of-arrays d'une espèce
   render.py      rendu Pygame (fenêtre ou hors écran)
+  sprites.py     lapins et renards dessinés en polygones, pré-tournés sur 64 caps
   live.py        fenêtre interactive
   run.py         runs sans affichage, checkpoints
   stats.py       séries temporelles (CSV)

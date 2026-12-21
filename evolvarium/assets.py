@@ -160,7 +160,7 @@ def before_after_gif(
     gen_label: str,
     path: Path,
     scale: int = 5,
-    n_frames: int = 120,
+    n_frames: int = 90,
     crop: tuple[int, int, int, int] = (0, 0, 88, 56),
 ) -> None:
     """Same map, same starting positions: random brains (left) vs evolved brains (right)."""

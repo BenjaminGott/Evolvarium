@@ -49,3 +49,14 @@ def test_oscillation_period_of_a_sine():
     osc = oscillations({"tick": t, "prey": prey, "predators": pred}, burn_in=0.0, trend_ticks=0)
     assert abs(osc["period_ticks"] - 8000) < 200
     assert abs(osc["fox_lag_ticks"] - 1500) < 200
+
+
+def test_sprites_cover_every_heading_and_simple_skin_still_works():
+    from evolvarium import sprites
+
+    sheet = sprites.rabbit_sheet(6)
+    assert len(sheet.frames) == sprites.N_ANGLES
+    idx = sheet.index(np.array([0.0, np.pi / 2, -np.pi / 2, 2 * np.pi - 1e-9]))
+    assert idx[0] == 0 and idx[-1] == 0 and idx[1] == sprites.N_ANGLES // 4
+    world = tiny_world()
+    assert Renderer(world, scale=4, skin="simple").frame().shape == Renderer(world, scale=4).frame().shape

@@ -12,7 +12,7 @@ import imageio.v2 as imageio  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from . import render  # noqa: E402
+from . import render, sprites  # noqa: E402
 from .render import Renderer  # noqa: E402
 
 
@@ -51,8 +51,9 @@ def _palette_image(first: Image.Image, colours: int) -> Image.Image:
         render.GRID,
         render.PIERRE,
     ]
+    keys += sprites.SPRITE_COLOURS
     # half-tones between animals and the ground, for anti-aliased edges
-    for a in (render.RENARD, render.LAPIN):
+    for a in (render.RENARD, render.LAPIN, sprites.FOX_BODY, sprites.RABBIT_BODY):
         for b in (render.BEIGE, render.OLIVE, render.SAPIN):
             keys.append(tuple((np.array(a) + np.array(b)) // 2))
     base = first.quantize(colors=colours - len(keys), method=Image.Quantize.MEDIANCUT)

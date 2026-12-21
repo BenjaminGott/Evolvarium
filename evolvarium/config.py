@@ -103,6 +103,7 @@ class RenderConfig:
     scale: int = 6  # pixels per world unit in the live window
     gif_scale: int = 4  # pixels per world unit in exported GIFs
     fps: int = 30
+    skin: str = "sprites"  # "sprites" (lapins et renards dessinés) or "simple" (points et triangles)
 
 
 @dataclass

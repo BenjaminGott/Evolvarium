@@ -15,6 +15,7 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 import pygame.gfxdraw  # noqa: E402
 
+from . import sprites  # noqa: E402
 from .world import World  # noqa: E402
 
 # Map palette: fir green, olive, beige, stone grey.
@@ -51,7 +52,15 @@ def _grass_lut() -> np.ndarray:
 
 
 class Renderer:
-    def __init__(self, world: World, scale: int, panel: bool = True, hud: bool = True, window: int = 12_000):
+    def __init__(
+        self,
+        world: World,
+        scale: int,
+        panel: bool = True,
+        hud: bool = True,
+        window: int = 12_000,
+        skin: str | None = None,
+    ):
         pygame.font.init()
         self.world = world
         self.scale = scale
@@ -72,6 +81,14 @@ class Renderer:
         self.compact = False  # short HUD (for small side-by-side exports)
         self.selected: tuple[str, int] | None = None  # (population name, uid)
         self._rock_rgb = self._make_rock_texture()
+        # "sprites" = drawn rabbits and foxes, "simple" = dots and triangles
+        self.skin = skin or getattr(world.config.render, "skin", "sprites")
+        self._sheets = None
+        if self.skin == "sprites":
+            self._sheets = (
+                sprites.rabbit_sheet(scale, 1.5 * world.config.prey.radius / 0.6),
+                sprites.fox_sheet(scale, 1.3 * world.config.predator.radius / 0.9),
+            )
 
     # ------------------------------------------------------------------ layers
     def _make_rock_texture(self) -> np.ndarray:
@@ -97,6 +114,12 @@ class Renderer:
         world, s = self.world, self.scale
         prey_r = max(2, int(round(world.config.prey.radius * s * 1.1)))
         pred_r = max(3, int(round(world.config.predator.radius * s * 1.1)))
+        if self._sheets is not None:
+            rabbits, foxes = self._sheets
+            rabbits.blit_many(surf, self._to_screen(world.prey.pos.copy()), world.prey.heading)
+            foxes.blit_many(surf, self._to_screen(world.predators.pos.copy()), world.predators.heading)
+            self._draw_selection(surf, pred_r)
+            return
         for (x, y) in self._to_screen(world.prey.pos.copy()):
             pygame.gfxdraw.filled_circle(surf, x, y, prey_r, LAPIN)
             pygame.gfxdraw.aacircle(surf, x, y, prey_r, LAPIN_EDGE)
@@ -109,6 +132,10 @@ class Renderer:
             poly = [tip, left, right]
             pygame.gfxdraw.filled_polygon(surf, poly, RENARD)
             pygame.gfxdraw.aapolygon(surf, poly, RENARD_EDGE)
+        self._draw_selection(surf, pred_r)
+
+    def _draw_selection(self, surf: pygame.Surface, pred_r: int) -> None:
+        world, s = self.world, self.scale
         if self.selected is not None:
             for pop in (world.prey, world.predators):
                 if pop.name != self.selected[0]:
@@ -176,12 +203,21 @@ class Renderer:
         surf.blit(axis, (x0 + PANEL_WIDTH - pad - axis.get_width(), top + h - 64))
         # Legend for the map.
         ly = top + h - 40
-        pygame.gfxdraw.filled_circle(surf, x0 + pad + 6, ly + 8, 5, LAPIN)
-        pygame.gfxdraw.aacircle(surf, x0 + pad + 6, ly + 8, 5, LAPIN_EDGE)
-        surf.blit(self.font_small.render("lapin", True, INK), (x0 + pad + 16, ly + 2))
-        tri = [(x0 + pad + 96, ly + 8), (x0 + pad + 82, ly + 2), (x0 + pad + 82, ly + 14)]
-        pygame.gfxdraw.filled_polygon(surf, tri, RENARD)
-        surf.blit(self.font_small.render("renard", True, INK), (x0 + pad + 102, ly + 2))
+        if self._sheets is not None:
+            rabbit = self._sheets[0].frames[0]
+            fox = self._sheets[1].frames[0]
+            surf.blit(rabbit, (x0 + pad, ly + 8 - rabbit.get_height() // 2))
+            surf.blit(self.font_small.render("lapin", True, INK), (x0 + pad + rabbit.get_width() + 6, ly + 2))
+            fx = x0 + pad + 76
+            surf.blit(fox, (fx, ly + 8 - fox.get_height() // 2))
+            surf.blit(self.font_small.render("renard", True, INK), (fx + fox.get_width() + 6, ly + 2))
+        else:
+            pygame.gfxdraw.filled_circle(surf, x0 + pad + 6, ly + 8, 5, LAPIN)
+            pygame.gfxdraw.aacircle(surf, x0 + pad + 6, ly + 8, 5, LAPIN_EDGE)
+            surf.blit(self.font_small.render("lapin", True, INK), (x0 + pad + 16, ly + 2))
+            tri = [(x0 + pad + 96, ly + 8), (x0 + pad + 82, ly + 2), (x0 + pad + 82, ly + 14)]
+            pygame.gfxdraw.filled_polygon(surf, tri, RENARD)
+            surf.blit(self.font_small.render("renard", True, INK), (x0 + pad + 102, ly + 2))
         sw = pygame.Rect(x0 + pad + 170, ly + 2, 12, 12)
         pygame.draw.rect(surf, PIERRE, sw)
         surf.blit(self.font_small.render("roche", True, INK), (sw.right + 6, ly + 2))

@@ -70,3 +70,4 @@ render:
   scale: 6
   gif_scale: 4
   fps: 30
+  skin: sprites       # sprites | simple
