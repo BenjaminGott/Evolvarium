@@ -249,7 +249,8 @@ def before_after_gif(
     left = _populated_world(config, seed, {})
     right = _populated_world(config, seed, pools, gens)
     rl, rr = Renderer(left, scale, panel=False), Renderer(right, scale, panel=False)
-    rl.title, rr.title = "Génération 1", gen_label
+    # the side-by-side panels are narrow: keep the title short so every count fits beside it
+    rl.title, rr.title = "Génération 1", "Évolués" if gen_label == "Cerveaux évolués" else gen_label
     rl.compact = rr.compact = True
 
     def gen():

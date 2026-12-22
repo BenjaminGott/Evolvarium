@@ -82,7 +82,7 @@ Le lapin champion (génération 508, 5 petits) et le renard champion (générati
 
 ![L'océan : sardines, thons et requins après plus de 600 générations de sardines](assets/ocean/hero.gif)
 
-<sub>Sardines argentées, thons bleu marine à nageoires jaunes, requins gris. Le plancton va du bleu abysse (rasé) au turquoise (dense). Les bancs de sable beige n'ont pas de plancton et sont trop peu profonds pour les thons et les requins.</sub>
+<sub>Petites sardines argentées, thons dorés à nageoires jaunes, grands requins violet ardoise (les mêmes couleurs que leurs courbes). Le plancton va du bleu abysse (rasé) au turquoise (dense). Les bancs de sable beige n'ont pas de plancton et sont trop peu profonds pour les thons et les requins.</sub>
 
 🎬 **Vidéo (48 s)** : [`assets/ocean/evolvarium.mp4`](assets/ocean/evolvarium.mp4), génération 1 puis l'océan évolué à partir du tick 122 450, jusqu'au boom des thons et des requins vers 129 000, avec les trois courbes de population en direct.
 

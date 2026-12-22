@@ -1,4 +1,4 @@
-"""Procedural top-down sprites for rabbits and foxes.
+"""Procedural top-down sprites for rabbits, foxes, sardines, tunas and sharks.
 
 Sprites are drawn once with plain polygons at 4x resolution, outlined, then
 pre-rotated into ``N_ANGLES`` headings and scaled down (cheap anti-aliasing).
@@ -31,15 +31,16 @@ FOX_EDGE = (54, 28, 14)
 SARDINE_BODY = (204, 220, 230)
 SARDINE_BACK = (96, 132, 162)
 SARDINE_EDGE = (24, 44, 64)
-# Tuna
-TUNA_BODY = (86, 128, 186)
-TUNA_BACK = (40, 66, 112)
-TUNA_FIN = (238, 200, 70)
-TUNA_EDGE = (12, 22, 40)
-# Shark
-SHARK_BODY = (156, 164, 174)
-SHARK_DARK = (98, 106, 118)
-SHARK_EDGE = (26, 30, 36)
+# Tuna: warm amber so it stands out from the silver sardines on dark water
+# (same family as the tuna curve in the charts)
+TUNA_BODY = (236, 150, 58)
+TUNA_BACK = (150, 78, 26)
+TUNA_FIN = (255, 222, 92)
+TUNA_EDGE = (44, 20, 6)
+# Shark: large slate-violet silhouette with a pale rim (the shark curve is violet)
+SHARK_BODY = (156, 142, 190)
+SHARK_DARK = (78, 64, 106)
+SHARK_EDGE = (232, 226, 242)
 
 SPRITE_COLOURS = [
     RABBIT_BODY,
@@ -191,9 +192,11 @@ def draw_shark(ppu: float, size: float = 1.0) -> pygame.Surface:
 SPRITES = {
     "rabbit": (draw_rabbit, 0.6, 1.5, (246, 241, 226), RABBIT_EDGE),
     "fox": (draw_fox, 0.9, 1.3, (196, 98, 45), FOX_EDGE),
-    "sardine": (draw_sardine, 0.5, 1.4, SARDINE_BODY, SARDINE_EDGE),
-    "tuna": (draw_tuna, 0.8, 1.2, TUNA_BODY, TUNA_EDGE),
-    "shark": (draw_shark, 1.1, 1.1, SHARK_BODY, SHARK_EDGE),
+    # sizes are spread out on purpose (about 14, 27 and 44 px long in the video) so the
+    # three fish read apart at a glance, not only by colour
+    "sardine": (draw_sardine, 0.5, 1.2, SARDINE_BODY, SARDINE_EDGE),
+    "tuna": (draw_tuna, 0.8, 1.5, TUNA_BODY, TUNA_EDGE),
+    "shark": (draw_shark, 1.1, 1.8, SHARK_BODY, SHARK_EDGE),
 }
 
 
